@@ -4,6 +4,15 @@
 
 Leaf Web Browser is a small, read-only web browser for Pebble Time 2 (Emery). Enter addresses and manage bookmarks on the watch or in the Pebble phone app. Read pages and follow links on the watch.
 
+## Features
+
+- Read webpages and follow links with touch or buttons.
+- Enter URLs and search sites with supported HTML search forms.
+- Manage bookmarks on your watch or phone, with import/export backups.
+- Choose light/dark themes, fonts, text sizes and taller touch targets.
+- View optional inline JPEG, PNG and WebP previews; images default to Off.
+- Load text in small chunks to keep watch memory use bounded.
+
 ```
 Watch (C) <-- Bluetooth --> Pebble phone app (PebbleKit JS) <-- HTTP(S) --> website
 ```
