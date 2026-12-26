@@ -37,7 +37,7 @@ The capture uses `build/store-emulator.json` and its own fresh flash, separate f
 - Confirm the paired-phone requirement, supported image formats, limits and default image setting are accurately described.
 - Check iPhone background page/image loading, new-domain permission prompts and native bookmark import/export on the physical phone. Automated tests do not establish all physical-phone behavior.
 - TechCrunch compatibility has not been established end to end: direct requests from the development environment returned HTTP 403. WebP decoding has independent reference and emulator coverage.
-- Decide any optional website/source URL separately. There is no public repository URL in this draft; no new first-party source license is granted by release preparation.
+- Source repository: https://github.com/chrisdiana/leaf-web-browser . Public visibility and adding this source URL to the app store listing were authorized on December 26, 2026. First-party licensing remains unchanged.
 
 When publication is explicitly requested later, recheck the release artifact hashes and current store requirements first. The current Pebble appstore requirements are a 4.4 MB PBW maximum, up to five 200 × 228 Emery screenshots, a 720 × 320 banner, and optional 80/144-pixel icons.
 

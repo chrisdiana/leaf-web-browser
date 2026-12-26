@@ -39,7 +39,7 @@ def main():
                    '--non-interactive', '--is-published', '--name', 'Leaf Web Browser',
                    '--description', Path('store/description.txt').read_text(),
                    '--release-notes', Path('store/release-notes.txt').read_text(),
-                   '--category', 'tools', '--source', ' ',
+                   '--category', 'tools', '--source', 'https://github.com/chrisdiana/leaf-web-browser',
                    '--icon-small', 'resources/store/icon_80x80.png',
                    '--icon-large', 'resources/store/icon_144x144.png',
                    '--no-gif-all-platforms', '--screenshots', *report['selected_screenshots']]
@@ -51,7 +51,7 @@ def main():
     app = get_app(identifier)
     def fields(app):
         return {'title': 'Leaf Web Browser', 'description': Path('store/description.txt').read_text(),
-                'website': app.get('website') or '', 'source': app.get('source') or '',
+                'website': app.get('website') or '', 'source': 'https://github.com/chrisdiana/leaf-web-browser',
                 'visibility': 'listed', 'iconTintable': str(bool(app.get('icon_tintable'))).lower()}
     # The CLI does not expose banner upload; use the same dashboard endpoint as sibling apps.
     if Path('screenshots/banner.png').exists():

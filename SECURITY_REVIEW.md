@@ -11,3 +11,7 @@ Reviewed December 26, 2026 before the initial private GitHub push.
 - The initial commit uses the author's GitHub noreply address.
 
 This review covers the files selected for upload. Automated scanning cannot guarantee the absence of every kind of sensitive data. Local excluded files remain on the development machine.
+
+## Public visibility review
+
+Rechecked December 26, 2026 before changing visibility to public. The complete Git history and all 93 tracked files passed Gitleaks with no findings. Personal path/email/local-address checks and checks for excluded runtime artifacts also passed. Only reviewed demo screenshots and marketing artwork are tracked. The public-visibility change and app store source URL were explicitly authorized by the owner.

@@ -131,6 +131,6 @@ WebP reference fixtures were generated with Pillow/libwebp. `tests/test_webp.js`
 
 ## Local release preparation
 
-Source repository: [chrisdiana/leaf-web-browser](https://github.com/chrisdiana/leaf-web-browser) (private). See `SECURITY_REVIEW.md` for the initial upload review and excluded local artifacts.
+Source repository: [chrisdiana/leaf-web-browser](https://github.com/chrisdiana/leaf-web-browser) (public). See `SECURITY_REVIEW.md` for the initial upload review and excluded local artifacts.
 
 See `PUBLISHING.md` for the release review checklist and `store/release.json` for the prepared candidate. Release preparation never uploads or publishes the app. Existing Leaf Browser bookmarks, backups, UUID and watch preferences remain compatible with the renamed app. Images default to Off on fresh installs; a user’s saved On/Off preference is retained on upgrade.
