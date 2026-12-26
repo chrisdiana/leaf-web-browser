@@ -52,3 +52,9 @@ Touch is enabled by default on supported hardware. Tap menu rows to activate the
 Cancelling a bookmark field edit leaves the saved bookmark unchanged. Concurrent phone edits cause a conflict message; reopen the bookmark list before retrying so the wrong item cannot be changed.
 
 For phone bookmark editing and backups, see [Bookmarks and backups](bookmarks.md). For supported formats and memory limits, see [Technical details](technical-details.md).
+
+## Pebble Round 2
+
+Version 1.10.0 adds Round 2 alongside Time 2. All controls remain available through buttons and touch. The reader and keyboard stay inside a central safe area to avoid the curved screen edges.
+
+![Round 2 reader](../screenshots/gabbro_reading.png)

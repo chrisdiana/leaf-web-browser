@@ -6,10 +6,13 @@ from pathlib import Path
 import bz2, json, socket, subprocess, time, sys, os
 root=Path(__file__).resolve().parents[1]
 sdk=Path.home()/"Library/Application Support/Pebble SDK/SDKs/4.44"
+platform=sys.argv[sys.argv.index("--platform")+1] if "--platform" in sys.argv else "emery"
+if platform not in ("emery","gabbro"):raise SystemExit("Unsupported test platform")
 store="--store" in sys.argv
-work=root/("build/store-qemu" if store else "build/qemu")
+suffix="" if platform=="emery" else "-"+platform
+work=root/(("build/store-qemu" if store else "build/qemu")+suffix)
 work.mkdir(parents=True,exist_ok=True)
-statefile=root/('build/store-emulator.json' if store else 'build/emulator.json')
+statefile=root/(("build/store-emulator" if store else "build/emulator")+suffix+".json")
 if statefile.exists():
     previous=json.loads(statefile.read_text())
     try: os.kill(previous['pid'],0)
@@ -17,7 +20,7 @@ if statefile.exists():
     else: raise SystemExit('Private emulator already running. Stop it before starting another.')
 flash=work/"flash.bin"
 if not flash.exists() or "--fresh" in sys.argv:
-    flash.write_bytes(bz2.decompress((sdk/"sdk-core/pebble/emery/qemu/qemu_spi_flash.bin.bz2").read_bytes()))
+    flash.write_bytes(bz2.decompress((sdk/f"sdk-core/pebble/{platform}/qemu/qemu_spi_flash.bin.bz2").read_bytes()))
 sockets=[]
 for _ in range(4):
     s=socket.socket();s.bind(('127.0.0.1',0));sockets.append(s)
@@ -28,8 +31,8 @@ args=[str(sdk/"toolchain/bin/qemu-pebble"),'-rtc','base=localtime',
       '-serial',f'tcp:127.0.0.1:{ports[1]},server=on,wait=off',
       '-monitor',f'tcp:127.0.0.1:{ports[2]},server=on,wait=off',
       '-qmp',f'tcp:127.0.0.1:{ports[3]},server=on,wait=off',
-      '-kernel',str(sdk/'sdk-core/pebble/emery/qemu/qemu_micro_flash.bin'),
-      '-machine','pebble-emery','-cpu','cortex-m33',
+      '-kernel',str(sdk/f'sdk-core/pebble/{platform}/qemu/qemu_micro_flash.bin'),
+      '-machine','pebble-'+platform,'-cpu','cortex-m33',
       '-drive',f'if=mtd,format=raw,file={flash}',
       '-audio','driver=none,id=audio0',
       '-display','none']

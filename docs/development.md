@@ -52,3 +52,14 @@ WebP reference fixtures were generated with Pillow/libwebp. `tests/test_webp.js`
 Source repository: [chrisdiana/leaf-web-browser](https://github.com/chrisdiana/leaf-web-browser) (public). See [security review](../SECURITY_REVIEW.md) for the initial upload review and excluded local artifacts.
 
 See [publishing guide](../PUBLISHING.md) for the release review checklist and `store/release.json` for the prepared candidate. Release preparation never uploads or publishes the app. Existing Leaf Browser bookmarks, backups, UUID and watch preferences remain compatible with the renamed app. Images default to Off on fresh installs; a user’s saved On/Off preference is retained on upgrade.
+
+## Round 2 acceptance
+
+The PBW includes both Emery and Gabbro binaries. Unit checks cover circle-safe geometry and touch-coordinate translation. The Round 2 acceptance test uses its own emulator state in `build/emulator-gabbro.json`, separate from Time 2. The `--store` flag uses another isolated release emulator. Start with fresh test flash (stop that specific test emulator before rerunning with `--fresh`):
+
+```sh
+~/.local/share/uv/tools/pebble-tool/bin/python tests/start_emulator.py --platform gabbro --fresh
+~/.local/share/uv/tools/pebble-tool/bin/python tests/emulator_round.py
+```
+
+It exercises touch links, Back, the URL keyboard, site search, dark mode, taller rows, inline WebP previews and allocation cleanup. Native captures are in `screenshots/gabbro_*.png`; test logs stay local.

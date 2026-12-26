@@ -2,7 +2,7 @@
 
 # Leaf Web Browser
 
-A small, readable web browser for Pebble Time 2. Open webpages, follow links and keep favorite places close on your wrist.
+A small, readable web browser for Pebble Time 2 and Pebble Round 2. Open webpages, follow links and keep favorite places close on your wrist.
 
 ## Features
 
@@ -15,6 +15,8 @@ A small, readable web browser for Pebble Time 2. Open webpages, follow links and
 ## Get the app
 
 [Install from the Pebble app store](https://apps.repebble.com/a4180fb57d6f4613ae152284).
+
+Round 2 support is available in the 1.10.0 source/build candidate; the store currently serves 1.9.1 for Time 2.
 
 Requires a paired phone, a current Pebble mobile app and Internet access. Works best with simple, text-rich sites. Pages requiring JavaScript, website login or bot challenges may not work. Video and general forms are not supported.
 

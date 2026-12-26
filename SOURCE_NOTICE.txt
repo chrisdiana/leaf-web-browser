@@ -1,4 +1,4 @@
-Leaf Web Browser 1.9.1 - Local source snapshot
+Leaf Web Browser - Local source snapshots
 
 The separate source ZIP is provided as a private, local release-review artifact. It contains application and phone sources, build metadata, test sources and third-party notices. It is not embedded in the installable PBW and is distinct from the public GitHub source repository at https://github.com/chrisdiana/leaf-web-browser.
 

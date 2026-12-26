@@ -1,5 +1,5 @@
-Leaf Web Browser 1.9.1
+Leaf Web Browser 1.10.0
 
-Browse readable webpages, follow links, search supported sites, and manage bookmarks on your watch or phone. Includes touch and button URL entry, themes, font choices, taller menu rows, and optional JPEG, PNG and WebP previews.
+Adds Pebble Round 2 support alongside Pebble Time 2 in one app bundle. The round layout keeps menus, reading progress, images and the keyboard inside the circular display, with touch coordinates matched to the visible content.
 
-Images default to Off on fresh installs. Existing bookmarks, backups and saved preferences are preserved. The compact watch title is Leaf Browser.
+Images still default to Off on fresh installs. Existing UUID, bookmarks, backup compatibility and saved preferences are retained.

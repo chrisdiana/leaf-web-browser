@@ -12,7 +12,7 @@ No proxy server, API key, or additional phone app is needed. The phone downloads
 
 ## Limits and behavior
 
-- Emery only; no CSS layout, JavaScript execution, general form rendering, website login, or downloads.
+- Pebble Time 2 (Emery, 200 × 228) and Pebble Round 2 (Gabbro, 260 × 260); no CSS layout, JavaScript execution, general form rendering, website login, or downloads.
 - Only HTTP(S) links are followed. Credentials in URLs and other URL schemes are rejected. TLS verification is provided by the phone's normal HTTP client.
 - No app-set bookmark count limit. Collections live in phone storage; the watch receives at most 24 bookmarks per request, and the phone editor renders 50 per page. Storage failures leave the previous saved collection intact.
 - 200 links per extraction view; five cached documents; ten Back-history entries.
@@ -22,3 +22,7 @@ No proxy server, API key, or additional phone app is needed. The phone downloads
 - Fragment links currently load their target page from the beginning. Documents requiring JavaScript, authentication, bot challenges, or unavailable servers may not be readable. No Reddit-specific behavior is included.
 - Existing readable content survives website errors. Cache misses during Back reload the page; if offline, the current page remains available. The document cache is memory-only and is cleared when the phone runtime restarts.
 - The phone runtime may briefly buffer the HTTP response before normalization. Progress/header checks abort oversized responses; the post-download UTF-8 size check also enforces the cap.
+
+## Round display layout
+
+Round 2 uses a centered 182 × 182 safe viewport inside its circular screen. The title, progress indicator, reader, menus, image previews and keyboard share this geometry. Touch coordinates are translated into the viewport, and contacts outside it are ignored. Time 2 retains its full rectangular viewport.

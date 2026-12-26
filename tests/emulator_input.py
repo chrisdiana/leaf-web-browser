@@ -5,7 +5,8 @@ import websocket
 import emulator as E
 ROOT=E.ROOT
 class Touch:
- def __init__(self,port):
+ def __init__(self,port,display=(200,228),viewport=(0,0,200,228)):
+  self.display=display;self.viewport=viewport
   self.s=socket.create_connection(('127.0.0.1',port),timeout=5);self.f=self.s.makefile('rwb',buffering=0);self.f.readline();self.q('qmp_capabilities');self.page=0;self.upper=False
  def q(self,name,args=None):
   value={'execute':name}
@@ -16,7 +17,7 @@ class Touch:
    if 'error' in r:raise RuntimeError(r['error'])
    if 'return' in r:return r['return']
  def point(self,x,y,down=None):
-  events=[{'type':'abs','data':{'axis':'x','value':int(x*32767/199)}},{'type':'abs','data':{'axis':'y','value':int(y*32767/227)}}]
+  events=[{'type':'abs','data':{'axis':'x','value':int(x*32767/(self.display[0]-1))}},{'type':'abs','data':{'axis':'y','value':int(y*32767/(self.display[1]-1))}}]
   if down is not None:events.append({'type':'btn','data':{'down':down,'button':'left'}})
   self.q('input-send-event',{'events':events})
  def tap(self,x,y):self.point(x,y,True);time.sleep(.035);self.point(x,y,False);time.sleep(.10)
@@ -24,12 +25,15 @@ class Touch:
   self.point(x,y,True)
   for i in range(1,7):self.point(x+(xx-x)*i/6,y+(yy-y)*i/6);time.sleep(.015)
   self.point(xx,yy,False);time.sleep(.15)
- def next(self):self.swipe(165,115,35,115);self.page=(self.page+1)%4
- def key(self,index):self.tap(25+(index%4)*50,80+(index//4)*32)
+ def local_tap(self,x,y):self.tap(self.viewport[0]+x,self.viewport[1]+y)
+ def next(self):
+  x,y,w,h=self.viewport;self.swipe(x+w*.825,y+h/2,x+w*.175,y+h/2);self.page=(self.page+1)%4
+ def key(self,index):
+  x,y,w,h=self.viewport;cell_w=w//4;cell_h=(h-100)//4;self.local_tap((index%4)*cell_w+cell_w//2,64+(index//4)*cell_h+cell_h//2)
  def type(self,text):
   pages=['abcdefghijklmnop','qrstuvwxyz./:-_^','0123456789./:-_@','?&=#%+~!$(),;[]{}']
   for c in text:
-   if c==' ':self.tap(100,210);continue
+   if c==' ':self.local_tap(self.viewport[2]/2,self.viewport[3]-18);continue
    wanted=c.isupper()
    if c.isalpha() and wanted!=self.upper:
     while self.page!=1:self.next()

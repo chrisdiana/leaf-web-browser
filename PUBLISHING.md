@@ -2,7 +2,7 @@
 
 Publication was explicitly authorized on December 24, 2026 under author Chris Diana. Published version 1.9.1: https://apps.repebble.com/a4180fb57d6f4613ae152284 . The release download, five screenshots and both icons were verified against the local candidate. The 720 × 320 banner was exported with explicit local-resize approval and added to the live listing. See `store/published.json` for verification details. The source snapshot and store kit remain private local files.
 
-The candidate is version 1.9.1 for Pebble Time 2 (Emery), category Tools & Utilities. The original UUID is retained. The watch header intentionally uses the shorter title Leaf Browser. Images default to Off for a fresh installation; an existing user's saved preference is respected.
+The published version is 1.9.1 for Pebble Time 2 (Emery), category Tools & Utilities. The original UUID is retained. The watch header intentionally uses the shorter title Leaf Browser. Images default to Off for a fresh installation; an existing user's saved preference is respected.
 
 ## Prepared files
 
@@ -42,3 +42,7 @@ The capture uses `build/store-emulator.json` and its own fresh flash, separate f
 When publication is explicitly requested later, recheck the release artifact hashes and current store requirements first. The current Pebble appstore requirements are a 4.4 MB PBW maximum, up to five 200 × 228 Emery screenshots, a 720 × 320 banner, and optional 80/144-pixel icons.
 
 Reference: https://developer.repebble.com/guides/appstore-publishing/preparing-a-submission/
+
+## Round 2 candidate (not published)
+
+Version 1.10.0 adds Gabbro (Pebble Round 2) alongside Emery. Build, unit tests and emulator acceptance cover both platforms. Round store screenshots must be 260 × 260; Time 2 screenshots remain 200 × 228. Run release preparation after the new captures are reviewed. Publishing a new binary release is a separate step; do not drop either platform from the bundle.

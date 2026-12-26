@@ -3,11 +3,13 @@
 #include "editor.h"
 #include "gesture.h"
 #include "image_transfer.h"
+#include "layout.h"
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define MAX(a,b) ((a)>(b)?(a):(b))
 typedef enum { HOME,READING,ACTIONS,LINKS,SETTINGS,BOOKMARKS,BOOKMARK_EDIT,KEYBOARD,REVIEW,DELETE_CONFIRM,ALERT,LINK_ACTIONS,IMAGES,IMAGE_VIEW } Screen;
 static Window *window;
 static Layer *body,*chrome;
+static BrowserLayout viewport;
 static GFont font;
 static AppTimer *timer,*startup,*inline_timer;
 static Reader reader,preview;
@@ -246,7 +248,7 @@ static void draw_keyboard(Layer *layer,GContext *g){
  int top=36,h=(b.size.h-top)/4,w=b.size.w/4;
  for(int i=0;i<KEY_COUNT;i++){int x=(i%4)*w,y=top+(i/4)*h;char key[3]={keyboard_key(keyboard_page,i,upper),0,0};bool shift=key[0]=='^';if(shift){key[0]='A';key[1]='a';}
   graphics_context_set_fill_color(g,selected==i?(light?GColorCeleste:GColorMidnightGreen):bg());graphics_fill_rect(g,GRect(x+1,y+1,w-2,h-2),3,GCornersAll);
-  graphics_draw_text(g,key,fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),GRect(x,y-1,w,h+2),GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);
+  graphics_draw_text(g,key,fonts_get_system_font(h<26?FONT_KEY_GOTHIC_18_BOLD:FONT_KEY_GOTHIC_24_BOLD),GRect(x,y-1,w,h+2),GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);
  }
 }
 static void draw_row_icon(GContext *g,const char *id,int y,int height){
@@ -366,6 +368,8 @@ static void hold_select(ClickRecognizerRef r,void *ctx){if(!busy&&screen==KEYBOA
 static uint32_t now_ms(void){time_t s;uint16_t ms;time_ms(&s,&ms);return (uint32_t)s*1000+ms;}
 static void touch(const TouchEvent *e,void *ctx){
  if(!touch_enabled||!touch_service_is_enabled()||e->non_navigational||window_stack_get_top_window()!=window){gesture_cancel(&gesture);return;}
+ int x,y;if(!browser_layout_local(viewport,e->x,e->y,&x,&y)){gesture_cancel(&gesture);return;}
+ TouchEvent local=*e;local.x=x;local.y=y;e=&local;
  GRect b=layer_get_bounds(chrome);
  if(e->type==TouchEvent_Touchdown){gesture_begin(&gesture,e->x,e->y,b.size.w,b.size.h,now_ms(),false);touch_screen=screen;touch_selected=selected;return;}
  if(touch_screen!=screen){gesture_cancel(&gesture);return;}
@@ -408,7 +412,13 @@ static void init(void){
  if(persist_exists(5)){tall_items=persist_read_bool(5);}
  if(persist_exists(6)){images_enabled=persist_read_bool(6);}
  window=window_create();if(!window)return;window_set_background_color(window,bg());window_set_click_config_provider(window,clicks);window_set_touch_bridge_disabled(window,true);
- GRect bounds=layer_get_bounds(window_get_root_layer(window));chrome=layer_create(bounds);body=layer_create(GRect(0,28,bounds.size.w,bounds.size.h-28));if(!chrome||!body||!load_font(font_style,font_index))return;
+ GRect bounds=layer_get_bounds(window_get_root_layer(window));
+#if defined(PBL_ROUND)
+ viewport=browser_layout(bounds.size.w,bounds.size.h,true);
+#else
+ viewport=browser_layout(bounds.size.w,bounds.size.h,false);
+#endif
+ chrome=layer_create(GRect(viewport.x,viewport.y,viewport.width,viewport.height));body=layer_create(GRect(viewport.x,viewport.y+28,viewport.width,viewport.height-28));if(!chrome||!body||!load_font(font_style,font_index))return;
  layer_set_update_proc(chrome,draw_chrome);layer_add_child(window_get_root_layer(window),chrome);layer_set_update_proc(body,draw_body);layer_add_child(window_get_root_layer(window),body);local_home();
  app_message_register_inbox_received(receive);app_message_register_inbox_dropped(dropped);app_message_register_outbox_failed(out_failed);app_message_open(1024,1024);window_stack_push(window,true);touch_sync();startup=app_timer_register(1000,handshake,NULL);
 }

@@ -15,3 +15,6 @@ cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g tests/test_inp
 
 cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g tests/test_image_transfer.c src/c/image_transfer.c -o "$task_tmp/image"
 "$task_tmp/image"
+
+cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g tests/test_layout.c src/c/layout.c -o "$task_tmp/layout"
+"$task_tmp/layout"

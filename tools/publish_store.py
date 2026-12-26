@@ -1,5 +1,4 @@
 """Publish the authorized release using the official CLI and dashboard API."""
-from contextlib import ExitStack
 from pathlib import Path
 import hashlib, io, json, os, shutil, subprocess
 import requests
@@ -13,6 +12,14 @@ def main():
     os.chdir(ROOT)
     report = json.loads(Path('store/release.json').read_text())
     assert all('banner' in item.lower() for item in report['pending_preparation']), 'Finish release preparation first'
+    platforms = report.get('platforms', ['emery'])
+    shots_by_platform = report.get('selected_screenshots_by_platform') or {
+        platform: [path for path in report['selected_screenshots'] if Path(path).name.startswith(platform + '_')]
+        for platform in platforms}
+    assert set(shots_by_platform) == set(platforms), 'Screenshot groups must match release platforms'
+    assert all(len(shots_by_platform[platform]) == 5 for platform in platforms), 'Five screenshots per platform required'
+    screenshots = [path for platform in platforms for path in shots_by_platform[platform]]
+    assert len(screenshots) == len(set(screenshots)), 'Duplicate screenshot selection'
     release = Path(report['pbw'])
     assert hashlib.sha256(release.read_bytes()).hexdigest() == report['pbw_sha256']
     token = get_account(auth_provider='firebase').get_access_token()
@@ -42,7 +49,9 @@ def main():
                    '--category', 'tools', '--source', 'https://github.com/chrisdiana/leaf-web-browser',
                    '--icon-small', 'resources/store/icon_80x80.png',
                    '--icon-large', 'resources/store/icon_144x144.png',
-                   '--no-gif-all-platforms', '--screenshots', *report['selected_screenshots']]
+                   '--no-gif-all-platforms', '--screenshots', *screenshots]
+        if existing:
+            command.insert(command.index('--screenshots'), '--replace-screenshots')
         with Path('artifacts/store-publish-' + report['version'] + '.txt').open('w') as log:
             result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=360)
         assert result.returncode == 0, 'Publication failed; inspect the local publication log'
@@ -55,12 +64,14 @@ def main():
                 'visibility': 'listed', 'iconTintable': str(bool(app.get('icon_tintable'))).lower()}
     # The CLI does not expose banner upload; use the same dashboard endpoint as sibling apps.
     if Path('screenshots/banner.png').exists():
-        with Path('screenshots/banner.png').open('rb') as banner:
-            data = fields(app)
-            data['bannerPlatform'] = 'emery'
-            response = session.patch(BASE + '/api/dashboard/apps/' + identifier, data=data,
-                                     files={'banner': ('banner.png', banner, 'image/png')}, timeout=90)
-            response.raise_for_status()
+        assert Image.open('screenshots/banner.png').size == (720, 320)
+        for platform in platforms:
+            with Path('screenshots/banner.png').open('rb') as banner:
+                data = fields(app)
+                data['bannerPlatform'] = platform
+                response = session.patch(BASE + '/api/dashboard/apps/' + identifier, data=data,
+                                         files={'banner': ('banner.png', banner, 'image/png')}, timeout=90)
+                response.raise_for_status()
     app = get_app(identifier)
     live = app['latest_release']
     assert live['version'] == report['version'] and live['is_published']
@@ -72,35 +83,45 @@ def main():
     response.raise_for_status()
     assert response.content == release.read_bytes(), 'Published PBW differs'
     Path('artifacts/store-downloaded-' + report['version'] + '.pbw').write_bytes(response.content)
-    asset = next(a for a in app['assets'] if a['platform'] == 'emery')
-    assert len(asset['screenshots']) == 5
-    remote = {}
-    for url in asset['screenshots']:
-        response = requests.get(absolute(url), timeout=45)
-        response.raise_for_status()
-        remote[url] = Image.open(io.BytesIO(response.content)).convert('RGB')
-    remaining = list(remote)
-    ordered = []
-    for path in report['selected_screenshots']:
-        local = Image.open(path).convert('RGB')
-        match = min(remaining, key=lambda u: sum(ImageStat.Stat(ImageChops.difference(remote[u], local)).mean))
-        assert max(ImageStat.Stat(ImageChops.difference(remote[match], local)).mean) < 3
-        ordered.append(match)
-        remaining.remove(match)
-    if ordered != asset['screenshots']:
+    assets = {asset['platform']: asset for asset in app['assets']}
+    orders = {}
+    for platform in platforms:
+        assert platform in assets, 'Missing store assets for ' + platform
+        asset = assets[platform]
+        assert len(asset['screenshots']) == 5, 'Expected five store screenshots for ' + platform
+        remote = {}
+        for url in asset['screenshots']:
+            response = requests.get(absolute(url), timeout=45)
+            response.raise_for_status()
+            remote[url] = Image.open(io.BytesIO(response.content)).convert('RGB')
+        remaining = list(remote)
+        ordered = []
+        for path in shots_by_platform[platform]:
+            local = Image.open(path).convert('RGB')
+            candidates = [url for url in remaining if remote[url].size == local.size]
+            assert candidates, 'Missing matching screenshot dimensions for ' + path
+            match = min(candidates, key=lambda url: sum(ImageStat.Stat(ImageChops.difference(remote[url], local)).mean))
+            assert max(ImageStat.Stat(ImageChops.difference(remote[match], local)).mean) < 3
+            ordered.append(match)
+            remaining.remove(match)
+        orders[platform] = ordered
+    if any(orders[platform] != assets[platform]['screenshots'] for platform in platforms):
         data = fields(app)
-        data['screenshotOrder'] = json.dumps({'emery': ordered})
+        data['screenshotOrder'] = json.dumps(orders)
         response = session.patch(BASE + '/api/dashboard/apps/' + identifier, data=data, timeout=45)
         response.raise_for_status()
         app = get_app(identifier)
-        asset = next(a for a in app['assets'] if a['platform'] == 'emery')
-    assert asset['screenshots'] == ordered
+        assets = {asset['platform']: asset for asset in app['assets']}
     verified = []
-    pairs = [*zip(report['selected_screenshots'], ordered),
-             ('resources/store/icon_80x80.png', app['icon_small']), ('resources/store/icon_144x144.png', app['icon_large'])]
-    if Path('screenshots/banner.png').exists():
-        pairs.append(('screenshots/banner.png', asset['banner']))
-    for path, url in pairs:
+    pairs = []
+    for platform in platforms:
+        assert assets[platform]['screenshots'] == orders[platform]
+        pairs.extend((platform, path, url) for path, url in zip(shots_by_platform[platform], orders[platform]))
+        if Path('screenshots/banner.png').exists():
+            pairs.append((platform, 'screenshots/banner.png', assets[platform]['banner']))
+    pairs.extend([(None, 'resources/store/icon_80x80.png', app['icon_small']),
+                  (None, 'resources/store/icon_144x144.png', app['icon_large'])])
+    for platform, path, url in pairs:
         response = requests.get(absolute(url), timeout=45)
         response.raise_for_status()
         remote_image = Image.open(io.BytesIO(response.content))
@@ -110,9 +131,12 @@ def main():
             return Image.alpha_composite(Image.new('RGBA', im.size, 'white'), im.convert('RGBA')).convert('RGB')
         error = ImageStat.Stat(ImageChops.difference(visible(remote_image), visible(local))).mean
         assert max(error) < 3, (path, error)
-        verified.append({'path': path, 'url': absolute(url), 'mean_absolute_rgb_error': error})
+        item = {'path': path, 'url': absolute(url), 'mean_absolute_rgb_error': error}
+        if platform is not None:
+            item['platform'] = platform
+        verified.append(item)
     publication = {'app_id': identifier, 'listing_url': 'https://apps.repebble.com/' + identifier,
-                   'author': 'Chris Diana', 'version': live['version'], 'published_at': live.get('published_date'),
+                   'author': 'Chris Diana', 'platforms': platforms, 'version': live['version'], 'published_at': live.get('published_date'),
                    'visibility': 'listed', 'download_url': absolute(live['pbw_url']),
                    'download_sha256': report['pbw_sha256'], 'download_matches_release': True,
                    'verified_assets': verified, 'pending_artwork': report['pending_preparation']}
