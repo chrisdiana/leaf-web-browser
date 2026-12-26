@@ -1,3 +1,5 @@
+![Leaf Web Browser — Browse the web on your wrist.](screenshots/banner.png)
+
 # Leaf Web Browser
 
 Leaf Web Browser is a small, read-only web browser for Pebble Time 2 (Emery). Enter addresses and manage bookmarks on the watch or in the Pebble phone app. Read pages and follow links on the watch.
