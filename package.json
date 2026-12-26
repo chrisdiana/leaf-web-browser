@@ -1,0 +1,110 @@
+{
+  "name": "pebble-text-browser",
+  "version": "1.9.1",
+  "author": "Chris Diana",
+  "private": true,
+  "keywords": [
+    "pebble-app"
+  ],
+  "dependencies": {
+    "jpeg-js": "0.4.4",
+    "pako": "2.1.0"
+  },
+  "scripts": {
+    "test": "sh tests/run.sh"
+  },
+  "pebble": {
+    "displayName": "Leaf Web Browser",
+    "uuid": "75bbfb33-41ad-446f-8b46-ddfde657baec",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "capabilities": [
+      "configurable"
+    ],
+    "configPage": "phone/config.html",
+    "messageKeys": {
+      "Op": 1,
+      "Request": 2,
+      "Session": 3,
+      "Doc": 4,
+      "Page": 5,
+      "Scroll": 6,
+      "Choice": 7,
+      "Data": 8,
+      "Offset": 9,
+      "Total": 10,
+      "Status": 11,
+      "Url": 12,
+      "Label": 13,
+      "Revision": 14,
+      "Width": 15,
+      "Height": 16
+    },
+    "resources": {
+      "media": [
+        {
+          "type": "font",
+          "name": "FONT_READER_12",
+          "file": "fonts/IBMPlexMono-Regular.ttf",
+          "characterRegex": "[ -~]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_READER_16",
+          "file": "fonts/IBMPlexMono-Regular.ttf",
+          "characterRegex": "[ -~]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_READER_20",
+          "file": "fonts/IBMPlexMono-Regular.ttf",
+          "characterRegex": "[ -~]"
+        },
+        {
+          "type": "bitmap",
+          "name": "LAUNCHER_ICON",
+          "file": "images/launcher.png",
+          "menuIcon": true
+        }
+      ]
+    },
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "reason": "Fetch the webpages you open and follow links to other websites.",
+        "required": true
+      },
+      {
+        "name": "LocalNetwork",
+        "reason": "Read webpages hosted on your local network.",
+        "required": false
+      },
+      {
+        "name": "ReadFiles",
+        "reason": "Import a bookmark backup file you choose.",
+        "required": false
+      },
+      {
+        "name": "WriteFiles",
+        "reason": "Export a bookmark backup to a folder you choose.",
+        "required": false
+      }
+    ],
+    "plugin": {
+      "description": "Import and export Leaf Web Browser bookmark files.",
+      "script": "phone/plugin.js",
+      "sources": [],
+      "actions": []
+    }
+  },
+  "devDependencies": {
+    "@stacksjs/ts-webp": "0.1.7",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,14 @@
+Tool: built-in image_gen
+Use case: ads-marketing / product-mockup.
+Asset: Leaf Web Browser square social image, target 1254 x 1254 PNG.
+
+Create the square social companion to the Leaf Web Browser banner in reference 1. Preserve that banner's warm cream paper backdrop, forest-teal pixel wordmark, geometric leaf icon and mint accent motif. Reference 2 (PebbleGroove social image) is ONLY the complete physical-watch framing reference: a front-facing dark graphite Pebble Time 2-style case with a black bezel and black silicone straps visible both above AND below, with three right buttons and one left button. Do not use its navy/cyan musical styling, app screen or copy. Reference 3 is the ACTUAL Leaf Web Browser reading screen: insert its pixel UI faithfully, including the teal title bar, page progress, real reading text, link numbers and thin scrollbar. Reference 4 is the leaf icon shape.
+
+Square editorial product composition. Upper section: prominent distinctive pixel wordmark, readable tagline and one restrained feature line. Lower section: large centered watch with both entire bands safely within the canvas, with subtle studio lighting and shadow. Keep generous margins. The reading screen must remain a genuine watch UI insert, not invented big typography. Warm, calm and polished, matching the wide banner.
+
+Only this exact text outside the watch:
+"Leaf Web Browser"
+"Browse the web on your wrist."
+"Read • Search • Bookmark"
+
+No additional copy, logos, watermark, hands, people or phones. Do not crop the watch or straps. Do not advertise video, logins or unrestricted website support. Deliver a square PNG social graphic, not a framed App Store screenshot.

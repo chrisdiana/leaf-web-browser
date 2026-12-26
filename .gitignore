@@ -1,0 +1,38 @@
+build/
+.pebble/
+__pycache__/
+*.pyc
+node_modules/
+
+# Local environment, SDK locks, credentials and runtime data
+.lock-waf*
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# Local release bundles and validation logs are not source files.
+artifacts/
+releases/
+store/release.json
+store/published.json
+
+# Retain reviewed marketing/native store captures only.
+screenshots/*
+!screenshots/emery_home.png
+!screenshots/emery_reading.png
+!screenshots/emery_links.png
+!screenshots/emery_search.png
+!screenshots/emery_settings.png
+!screenshots/emery_dark.png
+!screenshots/release-fresh-images-off.png
+!screenshots/banner.png
+!screenshots/banner-master.png
+!screenshots/banner-master-v2.png
+!screenshots/banner-social-square.png
+!screenshots/banner-social-square-v2.png

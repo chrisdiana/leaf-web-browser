@@ -1,0 +1,5 @@
+Leaf Web Browser 1.9.1
+
+Browse readable webpages, follow links, search supported sites, and manage bookmarks on your watch or phone. Includes touch and button URL entry, themes, font choices, taller menu rows, and optional JPEG, PNG and WebP previews.
+
+Images default to Off on fresh installs. Existing bookmarks, backups and saved preferences are preserved. The compact watch title is Leaf Browser.

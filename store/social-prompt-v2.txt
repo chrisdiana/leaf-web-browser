@@ -1,0 +1,5 @@
+Tool: built-in image_gen
+Input: screenshots/banner-social-square.png
+Output: screenshots/banner-social-square-v2.png
+
+Edit the supplied square Leaf Web Browser social image. Change ONLY the tagline "Browse the web on your wrist." to the exact text "Small, Readable Web Browser" (no final period). Keep this as one centered line in the same forest-teal pixel typography, adjusting the font size slightly only if needed to fit the existing tagline area. Preserve the rest of the image: square composition and resolution, cream paper texture, leaf icon, Leaf Web Browser wordmark, mint dashed rule, "Read • Search • Bookmark", entire graphite watch and both straps, all watch screen text and UI, lighting, shadows, margins and stippled detail. No other text or visual changes. This is an additional social variant.

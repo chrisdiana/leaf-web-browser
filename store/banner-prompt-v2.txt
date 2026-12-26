@@ -1,0 +1,7 @@
+Tool: built-in image_gen edit.
+
+Reference 1 is the existing Leaf Web Browser banner and is the edit target. Reference 2 is the updated, actual watch Home screen.
+
+Change only the watch screen insert to match reference 2 faithfully. The watch title bar must now read "LEAF BROWSER" (short in-app title). Keep the bookmark rows, clock/globe/settings icons, divider, teal titlebar, screen proportions and pixel UI accurate to reference 2.
+
+Keep the large OUTSIDE title "Leaf Web Browser", tagline "Browse the web on your wrist.", feature line "Read • Search • Bookmark", leaf logo, cream background, mint accents, watch hardware, lighting, layout and wide aspect ratio unchanged. Do not shorten the marketing title. No added copy or watermark.

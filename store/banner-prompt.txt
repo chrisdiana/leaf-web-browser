@@ -1,0 +1,14 @@
+Tool: built-in image_gen
+Use case: ads-marketing / product-mockup.
+Asset: Leaf Web Browser appstore banner. Target canvas exactly 720 x 320 pixels (wide 9:4); PNG.
+
+Create a polished marketing banner for Leaf Web Browser in the same product-artwork family as the Pebbletosh and PebbleGroove references. Reference 1 (PebbleGroove banner) is a composition/typography quality reference only; do not reuse its app, blue grid, copy or musical imagery. Reference 2 (Pebbletosh banner) supplies the recognizable front-facing dark graphite Pebble Time 2-style watch case, black bezel, silicone bands, three right buttons and one left button; do not reuse its desktop UI or branding. Reference 3 is the ACTUAL Leaf Web Browser home screen: insert it faithfully into the watch, retaining its pixel UI, teal titlebar, leaf, bookmark labels and icons. Reference 4 is the app's leaf mark: preserve its simple geometric leaf form.
+
+Use a warm cream background (#f6f3e9), deep forest teal (#234f4d) typography and restrained mint accents, reflecting the real app. Clean editorial product design, subtle paper texture, generous readable spacing. Wide composition: clear app title and short copy on the left, prominent complete watch face on the right with some band visible above and below. Hardware studio lighting, subtle shadow; no hands, people, phones, scenery, or decorative fake app screens.
+
+Exact text, with no additions:
+"Leaf Web Browser" — large, distinctive and legible; a tasteful two-line title is fine.
+"Browse the web on your wrist."
+"Read • Search • Bookmark"
+
+Keep all text and the entire watch face inside the canvas. Do not advertise video, logins or unrestricted compatibility. No watermark. Output a clean 720 x 320 PNG banner, not a collage of separate graphics.

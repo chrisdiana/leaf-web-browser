@@ -1,0 +1,51 @@
+{
+  "app": "Leaf Web Browser",
+  "tool": "built-in image_gen",
+  "banner_master": "screenshots/banner-master-v2.png",
+  "banner_target": "screenshots/banner.png",
+  "banner_required_dimensions": [
+    720,
+    320
+  ],
+  "banner_master_dimensions": [
+    1882,
+    836
+  ],
+  "banner_export_status": "Exported locally to 720 x 320 with user approval; original preserved",
+  "social": "screenshots/banner-social-square.png",
+  "social_dimensions": [
+    1254,
+    1254
+  ],
+  "prompts": [
+    "store/banner-prompt.txt",
+    "store/social-prompt.txt",
+    "store/banner-prompt-v2.txt"
+  ],
+  "style_references": [
+    "Pebbletosh banner",
+    "PebbleGroove banner and social image"
+  ],
+  "screen_inserts": [
+    "screenshots/emery_home.png",
+    "screenshots/emery_reading.png"
+  ],
+  "native_icons": "Original vector-style artwork drawn from the app's existing C leaf glyph",
+  "review": "Brand name, copy, watch hardware, screen content and composition visually reviewed. Marketing renders are separate from the native store screenshots.",
+  "watch_header": "Leaf Browser",
+  "marketing_name": "Leaf Web Browser",
+  "banner_export_dimensions": [
+    720,
+    320
+  ],
+  "banner_export_method": "Pillow LANCZOS resize",
+  "social_variants": [
+    {
+      "path": "screenshots/banner-social-square-v2.png",
+      "tagline": "Small, Readable Web Browser",
+      "tool": "built-in image_gen",
+      "prompt": "store/social-prompt-v2.txt",
+      "review": "Text and overall composition visually verified; original social image preserved."
+    }
+  ]
+}
