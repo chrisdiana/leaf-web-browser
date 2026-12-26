@@ -1,15 +1,9 @@
-A small, readable web on your wrist.
+Leaf Web Browser brings a small, readable web to your Pebble Time 2.
 
-Leaf Web Browser lets you open webpages, follow links and keep favorite places close on Pebble Time 2.
+- Read webpages and follow links with touch or buttons.
+- Enter URLs and search sites with supported search forms.
+- Manage bookmarks on your watch or phone, with import/export backups.
+- Choose light/dark themes, fonts, text sizes and taller touch targets.
+- View optional inline JPEG, PNG and WebP previews. Images default to Off.
 
-- Enter a URL using the touch or button keyboard.
-- Read text-rich pages and open links directly from the reading view.
-- Search the current site when it offers a supported HTML search form.
-- Add, edit and organize bookmarks on the watch or phone.
-- Import and export bookmark backups from phone settings.
-- Choose light or dark themes, font styles and sizes, and taller menu rows.
-- Optionally view JPEG, PNG and WebP thumbnails inline or from an image list.
-
-Images default to Off. Enable them in Settings to load small previews as you browse. The watch holds one preview at a time and one text chunk at a time; downloaded pages and images are not saved on the watch.
-
-Requires a paired phone, a current Pebble mobile app and Internet access. Works best with simple, text-rich sites. Pages requiring JavaScript, website login or bot challenges may not be readable. Site search supports simple HTML GET forms. Video, general forms and animated images are not supported.
+Requires a paired phone and Internet access. Works best with simple, text-rich websites. Pages requiring JavaScript, website login or bot challenges may not work. Video and general forms are not supported.

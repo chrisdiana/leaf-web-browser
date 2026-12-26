@@ -47,7 +47,7 @@ def main():
  assert target.stat().st_size<4_400_000
  # Source snapshot is local-only and deliberately separate from the distributable PBW.
  source=release/(stem+'-source.zip');files=[p/name for name in ['package.json','package-lock.json','wscript','README.md','PUBLISHING.md','SOURCE_NOTICE.txt','THIRD_PARTY_NOTICES.md','.gitignore']]
- for directory in ['src','phone','resources','tests','scripts','tools','store']:
+ for directory in ['src','phone','resources','tests','scripts','tools','store','docs']:
   files.extend(f for f in (p/directory).rglob('*') if f.is_file() and f.suffix not in ['.pyc','.pbw','.zip'] and '__pycache__' not in f.parts and f.name!='release.json')
  with zipfile.ZipFile(source,'w',zipfile.ZIP_DEFLATED) as z:
   for path in sorted(set(files)):
