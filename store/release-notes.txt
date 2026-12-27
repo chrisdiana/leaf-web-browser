@@ -2,4 +2,4 @@ Leaf Web Browser 1.10.0
 
 Adds Pebble Round 2 support alongside Pebble Time 2 in one app bundle. The round layout keeps menus, reading progress, images and the keyboard inside the circular display, with touch coordinates matched to the visible content.
 
-Images still default to Off on fresh installs. Existing UUID, bookmarks, backup compatibility and saved preferences are retained.
+Fresh installs use Sans Medium text and taller menu items, with images Off. Existing UUID, bookmarks, backup compatibility and saved preferences are retained.

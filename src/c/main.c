@@ -25,7 +25,7 @@ static char wire[WIRE_CAP],title[104]="Leaf Browser",note[128]="Choose a bookmar
 static char ids[MENU_CAP][16],labels[MENU_CAP][84];
 static int received,expected,request_id,transfer_status,selected,count,page,pages,scroll_line,font_index,font_style,link_offset,bookmark_revision,list_offset,home_offset,bookmark_offset,link_selected;
 static int keyboard_page,preview_scroll;
-static bool busy,ready,light=true,truncated,full,has_page,font_owned,upper,touch_enabled=true,touch_subscribed,tall_items;
+static bool busy,ready,light=true,truncated,full,has_page,font_owned,upper,touch_enabled=true,touch_subscribed,tall_items=true;
 static Screen screen=HOME,busy_screen,settings_return=HOME,keyboard_return=HOME,alert_return=HOME,link_return=READING;
 static Gesture gesture;
 static Screen touch_screen;
@@ -406,7 +406,8 @@ static void touch_sync(void){gesture_cancel(&gesture);
 static void clicks(void *ctx){window_single_click_subscribe(BUTTON_ID_SELECT,select_click);window_long_click_subscribe(BUTTON_ID_SELECT,600,hold_select,NULL);window_single_click_subscribe(BUTTON_ID_BACK,back);window_single_repeating_click_subscribe(BUTTON_ID_UP,120,up);window_single_repeating_click_subscribe(BUTTON_ID_DOWN,120,down);}
 static void handshake(void *ctx){startup=NULL;if(!ready){request("hello",NULL);startup=app_timer_register(2000,handshake,NULL);}}
 static void init(void){
- font_index=persist_read_int(1);if(font_index<0||font_index>2)font_index=0;font_style=persist_read_int(3);if(font_style<0||font_style>2)font_style=0;
+ font_index=persist_exists(1)?persist_read_int(1):1;if(font_index<0||font_index>2)font_index=1;
+ font_style=persist_exists(3)?persist_read_int(3):1;if(font_style<0||font_style>2)font_style=1;
  if(persist_exists(2)){light=persist_read_bool(2);}
  if(persist_exists(4)){touch_enabled=persist_read_bool(4);}
  if(persist_exists(5)){tall_items=persist_read_bool(5);}

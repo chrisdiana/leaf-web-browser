@@ -2,7 +2,7 @@
 
 Publication was explicitly authorized on December 24, 2026 under author Chris Diana. Published version 1.9.1: https://apps.repebble.com/a4180fb57d6f4613ae152284 . The release download, five screenshots and both icons were verified against the local candidate. The 720 × 320 banner was exported with explicit local-resize approval and added to the live listing. See `store/published.json` for verification details. The source snapshot and store kit remain private local files.
 
-The published version is 1.9.1 for Pebble Time 2 (Emery), category Tools & Utilities. The original UUID is retained. The watch header intentionally uses the shorter title Leaf Browser. Images default to Off for a fresh installation; an existing user's saved preference is respected.
+The published version is 1.9.1 for Pebble Time 2 (Emery), category Tools & Utilities. The original UUID is retained. The watch header intentionally uses the shorter title Leaf Browser. Fresh installs use Sans Medium and taller menu items, with images Off; existing saved preferences are respected.
 
 ## Prepared files
 

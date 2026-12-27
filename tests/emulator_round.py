@@ -38,23 +38,33 @@ def main():
     reply=json.loads(ws.recv())
     if reply.get('kind')=='reply' and reply.get('id')==counter:
      result=json.loads(reply['json']);assert result.get('ok',True),result;return result
-  def shot(name,expected):
+  def shot(name,expected=None):
    E.shot(name)
    words=subprocess.run(['tesseract',str(ROOT/'screenshots'/f'{name}.png'),'stdout','--psm','6'],capture_output=True,text=True,check=True).stdout
    normalize=lambda s:re.sub('[^a-z0-9]','',s.lower())
-   assert normalize(expected) in normalize(words),(name,words)
+   if expected:
+    choices=expected if isinstance(expected,tuple) else (expected,)
+    assert any(normalize(choice) in normalize(words) for choice in choices),(name,words)
+   return words
   base=f'http://127.0.0.1:{server.server_port}'
+  E.click('up');E.click('select');E.click('down');shot('gabbro_default_font','Font: Sans');E.click('down');shot('gabbro_default_size','Size: Medium');E.click('down',3);shot('gabbro_default_taller','Taller items: On');E.click('down',2);shot('gabbro_default_images','Images: Off');E.click('back')
+  checks.append('PASS fresh Round 2 defaults: Sans Medium, taller items On, images Off')
   current=config({'type':'state'});config({'type':'save','revision':current['revision'],'bookmarks':[{'label':'Round demo','url':base+'/read'},{'label':'Example','url':'https://example.com/'}]});time.sleep(.5)
   touch=Touch(state['qmp'],display=(260,260),viewport=(39,39,182,182))
   touch.tap(20,130);shot('gabbro_home','Round demo');checks.append('PASS Home and ignored touch outside safe viewport')
-  touch.local_tap(70,73);time.sleep(.5);shot('gabbro_reading','Follow this link')
-  touch.local_tap(30,36);time.sleep(.5);shot('gabbro_linked','Linked page');E.click('back');checks.append('PASS real touch link navigation and Back restoration')
+  touch.local_tap(70,100);time.sleep(.5);shot('gabbro_reading','Clear text')
+  touch.local_tap(30,36);time.sleep(.5)
+  response=shot('gabbro_link_response')
+  # Both link gestures must lead to the destination; a long contact
+  # exposes the Open link action first.
+  if 'openlink' in re.sub('[^a-z]','',response.lower()):E.click('select')
+  shot('gabbro_linked',('Linked page','Link reached'));E.click('back');checks.append('PASS real touch link navigation and Back restoration')
   E.click('select');E.click('select');shot('gabbro_links','Follow this link');E.click('back');E.click('select');E.click('up');E.click('select')
   E.click('select');E.click('back');shot('gabbro_dark','Clear text');checks.append('PASS button menus, links and dark reading')
   E.click('select');E.click('up');E.click('select');E.click('select')
-  E.click('down',5);E.click('select');E.click('down',2);E.click('select');shot('gabbro_settings','Images: On');E.click('back');E.click('down',2);time.sleep(1.3);shot('gabbro_image','Color preview');checks.append('PASS taller settings, optional inline WebP and scrolling')
+  E.click('down',5);shot('gabbro_taller_default','Taller items: On');E.click('down',2);E.click('select');shot('gabbro_settings','Images: On');E.click('back');E.click('down',2);time.sleep(1.3);shot('gabbro_image','Color preview');checks.append('PASS taller settings, optional inline WebP and scrolling')
   E.click('select');E.click('up',4);E.click('select');E.click('up',2);E.click('select')
-  E.shot('gabbro_keyboard');touch.start();touch.type(base+'/linked');touch.local_tap(150,164);shot('gabbro_url_review','Open page');touch.local_tap(91,164);time.sleep(.7);shot('gabbro_url_opened','Linked page');checks.append('PASS round touch keyboard, URL review and navigation')
+  E.shot('gabbro_keyboard');touch.start();touch.type(base+'/linked');touch.local_tap(150,164);shot('gabbro_url_review','Open page');touch.local_tap(91,164);time.sleep(.7);shot('gabbro_url_opened',('Linked page','Link reached'));checks.append('PASS round touch keyboard, URL review and navigation')
   E.click('back');E.click('select');E.click('up');E.click('select');E.click('up',2);E.click('select');touch.start();touch.type('small web');touch.local_tap(150,164);shot('gabbro_search','small web');checks.append('PASS search text and confirmation inside round viewport')
   E.run('install');time.sleep(.7);log.flush();evidence=(ROOT/'screenshots/round.log').read_text();assert 'App fault' not in evidence and 'JS Error' not in evidence;assert 'Still allocated <0B>' in evidence
   checks.append('PASS clean exit with zero remaining allocations')

@@ -51,8 +51,8 @@ try:
    words=subprocess.run(['tesseract',str(ROOT/'screenshots'/f'{name}.png'),'stdout','--psm','6'],capture_output=True,text=True,check=True).stdout.lower();words=' '.join(words.split());assert re.sub(r'[^a-z0-9]','',expected.lower()) in re.sub(r'[^a-z0-9]','',words),(name,words)
   return 'screenshots/'+name+'.png'
  E.click('up');E.click('select');E.click('up');shot('release-fresh-images-off','Images: Off');checks.append('PASS fresh private flash: Images defaults to Off')
- # Prepare a legible style for marketing; image default remains untouched.
- E.click('up',5);E.click('select');E.click('up');E.click('select');E.click('back')
+ E.click('up',6);shot('release-fresh-font','Font: Sans');E.click('down');shot('release-fresh-size','Size: Medium');E.click('down',3);shot('release-fresh-taller','Taller items: On');E.click('back')
+ checks.append('PASS fresh private flash: Sans Medium and Taller items On by default')
  base=f'http://127.0.0.1:{server.server_port}'
  current=config({'type':'state'});config({'type':'save','revision':current['revision'],'bookmarks':[{'label':'Start here','url':base+'/read'},{'label':'Wikipedia','url':'https://en.wikipedia.org/'},{'label':'Text-only news','url':'https://text.npr.org/'}]});time.sleep(.5)
  shot('emery_home','Start here')
