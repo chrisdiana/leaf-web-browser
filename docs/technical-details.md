@@ -12,7 +12,7 @@ No proxy server, API key, or additional phone app is needed. The phone downloads
 
 ## Limits and behavior
 
-- Pebble Time 2 (Emery, 200 × 228) and Pebble Round 2 (Gabbro, 260 × 260); no CSS layout, JavaScript execution, general form rendering, website login, or downloads.
+- Released target: Pebble Time 2 (Emery, 200 × 228). Pebble Round 2 (Gabbro, 260 × 260) remains in source for a future release; no CSS layout, JavaScript execution, general form rendering, website login, or downloads.
 - Only HTTP(S) links are followed. Credentials in URLs and other URL schemes are rejected. TLS verification is provided by the phone's normal HTTP client.
 - No app-set bookmark count limit. Collections live in phone storage; the watch receives at most 24 bookmarks per request, and the phone editor renders 50 per page. Storage failures leave the previous saved collection intact.
 - 200 links per extraction view; five cached documents; ten Back-history entries.

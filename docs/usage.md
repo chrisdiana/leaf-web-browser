@@ -55,6 +55,6 @@ For phone bookmark editing and backups, see [Bookmarks and backups](bookmarks.md
 
 ## Pebble Round 2
 
-Version 1.10.0 adds Round 2 alongside Time 2. All controls remain available through buttons and touch. The reader and keyboard stay inside a central safe area to avoid the curved screen edges.
+Round 2 support remains unreleased; the store bundle currently targets Time 2 only. The round implementation is retained in source for a future release. All controls remain available through buttons and touch. The reader and keyboard stay inside a central safe area to avoid the curved screen edges.
 
 ![Round 2 reader](../screenshots/gabbro_reading.png)

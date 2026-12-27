@@ -1,6 +1,6 @@
 """Publish the authorized release using the official CLI and dashboard API."""
 from pathlib import Path
-import hashlib, io, json, os, shutil, subprocess
+import hashlib, io, json, os, shutil, subprocess, zipfile
 import requests
 from PIL import Image, ImageChops, ImageStat
 from pebble_tool.account import get_account
@@ -22,6 +22,12 @@ def main():
     assert len(screenshots) == len(set(screenshots)), 'Duplicate screenshot selection'
     release = Path(report['pbw'])
     assert hashlib.sha256(release.read_bytes()).hexdigest() == report['pbw_sha256']
+    with zipfile.ZipFile(release) as bundle:
+        info = json.loads(bundle.read('appinfo.json'))
+        assert info['targetPlatforms'] == platforms, 'PBW platforms differ from the approved release report'
+        known = {'aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', 'gabbro'}
+        bundled = {name.split('/')[0] for name in bundle.namelist() if name.split('/')[0] in known}
+        assert bundled == set(platforms), 'PBW contains an unapproved platform'
     token = get_account(auth_provider='firebase').get_access_token()
     auth = {'Authorization': 'Bearer ' + token}
     def identity():

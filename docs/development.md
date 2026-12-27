@@ -55,7 +55,7 @@ See [publishing guide](../PUBLISHING.md) for the release review checklist and `s
 
 ## Round 2 acceptance
 
-The PBW includes both Emery and Gabbro binaries. Unit checks cover circle-safe geometry and touch-coordinate translation. The Round 2 acceptance test uses its own emulator state in `build/emulator-gabbro.json`, separate from Time 2. The `--store` flag uses another isolated release emulator. Start with fresh test flash (stop that specific test emulator before rerunning with `--fresh`):
+The published PBW targets Emery only. To build the unreleased round implementation locally, add `gabbro` alongside `emery` in `package.json` before building. Restore the Emery-only target list before preparing a store release. Unit checks cover circle-safe geometry and touch-coordinate translation. The Round 2 acceptance test uses its own emulator state in `build/emulator-gabbro.json`, separate from Time 2. The `--store` flag uses another isolated release emulator. Start with fresh test flash (stop that specific test emulator before rerunning with `--fresh`):
 
 ```sh
 ~/.local/share/uv/tools/pebble-tool/bin/python tests/start_emulator.py --platform gabbro --fresh

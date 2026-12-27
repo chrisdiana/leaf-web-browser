@@ -1,14 +1,14 @@
 # Leaf Web Browser release
 
-Publication was explicitly authorized on December 24, 2026 under author Chris Diana. Published version 1.9.1: https://apps.repebble.com/a4180fb57d6f4613ae152284 . The release download, five screenshots and both icons were verified against the local candidate. The 720 × 320 banner was exported with explicit local-resize approval and added to the live listing. See `store/published.json` for verification details. The source snapshot and store kit remain private local files.
+Version 1.10.0 publication was explicitly authorized on December 26, 2026 under author Chris Diana. Published version 1.10.0: https://apps.repebble.com/a4180fb57d6f4613ae152284 . The release download, five screenshots and both icons were verified against the local candidate. The 720 × 320 banner was exported with explicit local-resize approval and added to the live listing. See `store/published.json` for verification details. The source snapshot and store kit remain private local files.
 
-The published version is 1.9.1 for Pebble Time 2 (Emery), category Tools & Utilities. The original UUID is retained. The watch header intentionally uses the shorter title Leaf Browser. Fresh installs use Sans Medium and taller menu items, with images Off; existing saved preferences are respected.
+The published version is 1.10.0 for Pebble Time 2 (Emery), category Tools & Utilities. The original UUID is retained. The watch header intentionally uses the shorter title Leaf Browser. Fresh installs use Sans Medium and taller menu items, with images Off; existing saved preferences are respected.
 
 ## Prepared files
 
-- `releases/leaf-web-browser-1.9.1.pbw`: installable candidate with third-party and font license notices; original binary/resource entries are unchanged.
-- `releases/leaf-web-browser-1.9.1-source.zip`: private local source snapshot for review; not embedded in the public binary.
-- `artifacts/LeafWebBrowser-1.9.1-store-kit.zip`: candidate, artwork, listing copy and validation report.
+- `releases/leaf-web-browser-1.10.0.pbw`: installable candidate with third-party and font license notices; original binary/resource entries are unchanged.
+- `releases/leaf-web-browser-1.10.0-source.zip`: private local source snapshot for review; not embedded in the public binary.
+- `artifacts/LeafWebBrowser-1.10.0-store-kit.zip`: candidate, artwork, listing copy and validation report.
 - `store/description.txt` and `store/release-notes.txt`: proposed listing copy.
 - `screenshots/banner.png`: store banner, 720 × 320.
 - `screenshots/banner-social-square.png`: square social artwork.
@@ -43,6 +43,8 @@ When publication is explicitly requested later, recheck the release artifact has
 
 Reference: https://developer.repebble.com/guides/appstore-publishing/preparing-a-submission/
 
-## Round 2 candidate (not published)
+## Version 1.10.0 publication scope
 
-Version 1.10.0 adds Gabbro (Pebble Round 2) alongside Emery. Build, unit tests and emulator acceptance cover both platforms. Round store screenshots must be 260 × 260; Time 2 screenshots remain 200 × 228. Run release preparation after the new captures are reviewed. Publishing a new binary release is a separate step; do not drop either platform from the bundle.
+The owner authorized publishing version 1.10.0 for Time 2 only, with Sans Medium and taller rows as fresh-install defaults. `package.json` targets Emery only. Round 2 code, tests and screenshots remain in source for a future release; do not upload the earlier dual-platform candidate.
+
+The final PBW must list only Emery and contain no Gabbro binary or resources. Use `store/published.json` for the verified release download and publication details. Preserve the existing author, GitHub link, banner, icons and five Emery screenshots.
