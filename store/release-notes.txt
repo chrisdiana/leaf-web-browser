@@ -1,5 +1,5 @@
-Leaf Web Browser 1.10.0
+Leaf Web Browser 1.11.0
 
-Fresh installs now use Sans Medium text and taller menu items for easier reading and tapping. Images remain Off by default.
+Adds Pebble Round 2 with a full circular layout: text wraps around the curved edges, menus and keyboard use the wider screen, and link taps follow the rendered text even after scrolling.
 
-Existing bookmarks, backups and saved preferences are preserved. This release supports Pebble Time 2.
+Also supports Pebble Time 2. Fresh installs use Sans Medium and taller items, with images Off. Existing bookmarks, backups and saved preferences are preserved.

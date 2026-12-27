@@ -55,7 +55,7 @@ See [publishing guide](../PUBLISHING.md) for the release review checklist and `s
 
 ## Round 2 acceptance
 
-The store manifest stays Emery-only. The local preview builder copies only build inputs to an isolated project under `build/`, enables Gabbro there, and writes a separate preview PBW. It does not change the store manifest or publish anything.
+The 1.11.0 candidate manifest includes Emery and Gabbro. The local preview builder copies only build inputs to an isolated project under `build/`, builds both targets there, and writes a separate preview PBW. It does not change the store manifest or publish anything.
 
 ```sh
 ~/.local/share/uv/tools/pebble-tool/bin/python tools/build_round_preview.py

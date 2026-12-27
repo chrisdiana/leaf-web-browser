@@ -52,3 +52,7 @@ The final PBW must list only Emery and contain no Gabbro binary or resources. Us
 ## Full-circle Round preview
 
 The 1.11.0 source candidate reworks the Round 2 UI to use the full circular screen. `tools/build_round_preview.py` produces a separate local preview in an isolated build directory. The root manifest remains Emery-only; the published 1.10.0 artifact and store listing are unchanged. Do not publish the preview without a new explicit instruction.
+
+## 1.11.0 release candidate
+
+Release preparation is authorized for Emery and Gabbro. The candidate has not been published. The selected five native screenshots per platform and existing banner/icons are included in the local kit. Round hardware acceptance remains outstanding; emulator checks passed. Publish only on a subsequent explicit instruction.

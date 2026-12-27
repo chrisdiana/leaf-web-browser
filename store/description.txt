@@ -1,4 +1,4 @@
-Leaf Web Browser brings a small, readable web to your Pebble Time 2.
+Leaf Web Browser brings a small, readable web to your Pebble Time 2 or Pebble Round 2.
 
 - Read webpages and follow links with touch or buttons.
 - Enter URLs and search sites with supported search forms.
