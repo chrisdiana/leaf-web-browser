@@ -21,6 +21,7 @@ static ReaderImage inline_images[READER_IMAGES];
 static int inline_count,inline_target=-1,inline_loaded=-1;
 static uint32_t inline_failed;
 static char original[URL_CAP],link_target[16],link_title[104];
+static char shared_url[URL_CAP]; // Link from another phone app, held until it can be requested.
 static char wire[WIRE_CAP],title[104]="Leaf Browser",note[128]="Choose a bookmark or enter a URL",session[40],doc[16],op[24];
 static char ids[MENU_CAP][16],labels[MENU_CAP][84];
 static int received,expected,request_id,transfer_status,selected,count,page,pages,scroll_line,font_index,font_style,link_offset,bookmark_revision,list_offset,home_offset,bookmark_offset,link_selected;
@@ -50,7 +51,7 @@ static void redraw(void){
 }
 static void notice(const char *s){snprintf(note,sizeof(note),"%s",s);redraw();}
 static void stop_timer(void){if(timer){app_timer_cancel(timer);timer=NULL;}}
-static void show_alert(const char *s){if(screen!=ALERT)alert_return=screen;screen=ALERT;notice(s);}
+static void show_alert(const char *s){shared_url[0]=0;if(screen!=ALERT)alert_return=screen;screen=ALERT;notice(s);}
 static void clear_image(void){if(image)gbitmap_destroy(image);image=NULL;image_received=image_width=image_height=0;inline_loaded=-1;}
 static bool inline_busy(void){return busy&&!strcmp(op,"inlineImage");}
 static void fail(const char *s){
@@ -163,8 +164,25 @@ static bool parse_bookmark(void){
 }
 static bool number(Tuple *t){return t&&(t->type==TUPLE_INT||t->type==TUPLE_UINT)&&t->length==4;}
 static bool string(Tuple *t){return t&&t->type==TUPLE_CSTRING&&t->length>0&&memchr((const char *)t->value,0,t->length)==(const char *)t->value+t->length-1;}
+static bool editing(void){Screen at=screen==ALERT?alert_return:screen;return at==KEYBOARD||at==REVIEW||at==BOOKMARK_EDIT||at==DELETE_CONFIRM;}
+// Opens a held link once the phone is ready and the current transfer is done.
+static void open_shared(void){
+ if(!shared_url[0]||!ready||(busy&&!inline_busy()))return;
+ if(editing()){shared_url[0]=0;return;} // Keep the draft.
+ memset(&editor,0,sizeof(editor));editor.target=-1;snprintf(editor.url,sizeof(editor.url),"%s",shared_url);shared_url[0]=0;
+ if(screen==ALERT)screen=alert_return;
+ request("openUrl",NULL);redraw();
+}
+// A phone app listed in companionApp sends Op "openUrl" and Url. Messages from Leaf's own phone code always carry a Request.
+static void receive_link(const Tuple *url){
+ if(editing())return;
+ if(url->length>sizeof(shared_url)){show_alert("Link is too long to open on the watch.");return;}
+ snprintf(shared_url,sizeof(shared_url),"%s",url->value->cstring);open_shared();
+}
 static void receive(DictionaryIterator *it,void *ctx){
  Tuple *rid=dict_find(it,MESSAGE_KEY_Request),*sid=dict_find(it,MESSAGE_KEY_Session),*data=dict_find(it,MESSAGE_KEY_Data),*status=dict_find(it,MESSAGE_KEY_Status);
+ Tuple *action=dict_find(it,MESSAGE_KEY_Op),*url=dict_find(it,MESSAGE_KEY_Url);
+ if(!rid&&string(action)&&!strcmp(action->value->cstring,"openUrl")&&string(url)){receive_link(url);return;}
  if(!number(rid)||!string(sid)||!string(data)||!number(status)||sid->length>sizeof(session))return;
  if(rid->value->int32==0){
   bool changed=strcmp(session,sid->value->cstring)!=0;
@@ -172,7 +190,7 @@ static void receive(DictionaryIterator *it,void *ctx){
   snprintf(session,sizeof(session),"%s",sid->value->cstring);ready=true;if(startup){app_timer_cancel(startup);startup=NULL;}
   if(!strcmp(data->value->cstring,"open")){if(!busy&&screen!=KEYBOARD&&screen!=REVIEW&&screen!=BOOKMARK_EDIT){has_page=false;request("current",NULL);}}
   else if(!busy&&screen==HOME)request("home",NULL);
-  return;
+  open_shared();return;
  }
  if(!busy||rid->value->int32!=request_id||strcmp(session,sid->value->cstring))return;
  Tuple *off=dict_find(it,MESSAGE_KEY_Offset),*total=dict_find(it,MESSAGE_KEY_Total);if(!number(off)||!number(total)){fail("Invalid phone response.");return;}
@@ -184,7 +202,7 @@ static void receive(DictionaryIterator *it,void *ctx){
   if(!image){if(off->value->int32!=0){fail("Image transfer interrupted.");return;}image=gbitmap_create_blank(GSize(w,h),GBitmapFormat8Bit);if(!image){fail("Not enough memory for image.");return;}image_width=w;image_height=h;}
   int stride=gbitmap_get_bytes_per_row(image);
   if(w!=image_width||h!=image_height||!image_append(gbitmap_get_data(image),(size_t)stride*h,stride,w,h,&image_received,off->value->int32,total->value->int32,data->value->cstring,data->length-1)){fail("Image transfer interrupted.");return;}
-  transfer_status=206;reset_timeout();if(image_received==total->value->int32){busy=false;stop_timer();if(!strcmp(op,"inlineImage")){inline_loaded=inline_target;APP_LOG(APP_LOG_LEVEL_INFO,"INLINE ready %d",inline_loaded);redraw();}else{screen=IMAGE_VIEW;notice("Back: image list");}}return;
+  transfer_status=206;reset_timeout();if(image_received==total->value->int32){busy=false;stop_timer();if(!strcmp(op,"inlineImage")){inline_loaded=inline_target;APP_LOG(APP_LOG_LEVEL_INFO,"INLINE ready %d",inline_loaded);redraw();}else{screen=IMAGE_VIEW;notice("Back: image list");}open_shared();}return;
  }
 
  if((transfer_status&&st!=transfer_status)||!transfer_append(wire,&received,&expected,off->value->int32,total->value->int32,data->value->cstring,data->length-1)){fail("Transfer interrupted. Try again.");return;}
@@ -204,7 +222,7 @@ static void receive(DictionaryIterator *it,void *ctx){
  else if(!strcmp(wire,"HOME")){has_page=false;screen=HOME;request("home",NULL);}
  else if(!parse_page())fail("Invalid document response.");
  else notice(truncated?"Content limit reached / Select: actions":"Up/Down: scroll / Select: actions");
- redraw();
+ redraw();open_shared();
 }
 static void dropped(AppMessageResult result,void *ctx){if(busy)fail("Bluetooth interrupted. Try again.");}
 static void out_failed(DictionaryIterator *it,AppMessageResult reason,void *ctx){if(busy)fail("Phone unavailable. Check Bluetooth.");}
@@ -347,7 +365,7 @@ static void select_click(ClickRecognizerRef r,void *ctx){
 }
 static void back(ClickRecognizerRef r,void *ctx){
  gesture_cancel(&gesture);
- if(busy&&!inline_busy()){if(!strcmp(op,"image"))clear_image();Screen restore=busy_screen;busy=false;stop_timer();request("cancel",NULL);screen=restore;notice("Cancelled. Your draft is kept.");return;}
+ if(busy&&!inline_busy()){shared_url[0]=0;if(!strcmp(op,"image"))clear_image();Screen restore=busy_screen;busy=false;stop_timer();request("cancel",NULL);screen=restore;notice("Cancelled. Your draft is kept.");return;}
  if(screen==ALERT){screen=alert_return;}
  else if(screen==HOME)window_stack_pop(true);
  else if(screen==KEYBOARD)cancel_editor();

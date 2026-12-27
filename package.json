@@ -28,6 +28,16 @@
     "capabilities": [
       "configurable"
     ],
+    "companionApp": {
+      "android": {
+        "required": false,
+        "apps": [
+          {
+            "package": "com.dano.mirrormsg"
+          }
+        ]
+      }
+    },
     "configPage": "phone/config.html",
     "messageKeys": {
       "Op": 1,

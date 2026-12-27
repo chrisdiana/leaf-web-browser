@@ -27,6 +27,8 @@ The bookmark acceptance test (`tests/emulator_bookmarks.py`) exercises holding l
 
 The inline-link acceptance test (`tests/emulator_links.py`) verifies direct navigation from anchor text, numbered markers, wrapped and scrolled fragments, plain text actions, Back restoration, alternate fonts, and drag suppression.
 
+The shared-link acceptance test (`tests/emulator_open_link.py`) sends links the way another phone app does: at launch, while reading, with an error, too long, with an unsupported scheme, and while typing.
+
 The search acceptance test (`tests/emulator_search.py`) verifies site search entry from Settings and Page actions, touch typing with spaces, query review, and cancellation back to the existing page. Unit tests cover submission URL encoding, result links, history and request errors.
 
 The taller-row acceptance test (`tests/emulator_tall.py`) verifies row heights, touch hit targets, safe blank-space taps, branding, and persistence.

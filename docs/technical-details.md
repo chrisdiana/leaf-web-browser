@@ -23,6 +23,19 @@ No proxy server, API key, or additional phone app is needed. The phone downloads
 - Existing readable content survives website errors. Cache misses during Back reload the page; if offline, the current page remains available. The document cache is memory-only and is cleared when the phone runtime restarts.
 - The phone runtime may briefly buffer the HTTP response before normalization. Progress/header checks abort oversized responses; the post-download UTF-8 size check also enforces the cap.
 
+## Links from other phone apps
+
+An Android app listed in `companionApp` (`package.json`) can open a page in Leaf. Using PebbleKit 2, it starts Leaf on the watch, then sends an AppMessage with two strings:
+
+| Key | Value |
+| --- | --- |
+| `Op` (1) | `openUrl` |
+| `Url` (12) | The address, up to 384 characters |
+
+Leaf holds the link until its phone code is ready and Home has loaded, then opens it like a typed address, with the same address checks. A link that arrives while the user is typing or editing a bookmark is ignored. An error or Back drops a held link.
+
+The Pebble app asks the user before it lets a listed app exchange messages with Leaf, and an allowed app also receives the messages Leaf sends to its own phone code. `required` is `false`, so Leaf works the same without any of these apps.
+
 ## Round display layout
 
 Round 2 uses a centered 182 × 182 safe viewport inside its circular screen. The title, progress indicator, reader, menus, image previews and keyboard share this geometry. Touch coordinates are translated into the viewport, and contacts outside it are ignored. Time 2 retains its full rectangular viewport.
