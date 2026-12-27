@@ -1,12 +1,12 @@
 """Real touch and button acceptance for URL entry, bookmark editing and appearance."""
-import json,os,re,socket,subprocess,threading,time
+import json,math,os,re,socket,subprocess,threading,time
 from pathlib import Path
 import websocket
 import emulator as E
 ROOT=E.ROOT
 class Touch:
- def __init__(self,port,display=(200,228),viewport=(0,0,200,228)):
-  self.display=display;self.viewport=viewport
+ def __init__(self,port,display=(200,228),viewport=(0,0,200,228),circular=False):
+  self.display=display;self.viewport=viewport;self.circular=circular
   self.s=socket.create_connection(('127.0.0.1',port),timeout=5);self.f=self.s.makefile('rwb',buffering=0);self.f.readline();self.q('qmp_capabilities');self.page=0;self.upper=False
  def q(self,name,args=None):
   value={'execute':name}
@@ -27,13 +27,25 @@ class Touch:
   self.point(xx,yy,False);time.sleep(.15)
  def local_tap(self,x,y):self.tap(self.viewport[0]+x,self.viewport[1]+y)
  def next(self):
+  if self.circular:
+   self.swipe(200,130,60,130);self.page=(self.page+1)%4;return
   x,y,w,h=self.viewport;self.swipe(x+w*.825,y+h/2,x+w*.175,y+h/2);self.page=(self.page+1)%4
+ def round_span(self,y,height,margin=4):
+  diameter=self.display[0];center=diameter-1;dy=max(abs(2*y-center),abs(2*(y+height-1)-center));half=math.isqrt(diameter*diameter-dy*dy)
+  left=(center-half+1)//2+margin;right=(center+half)//2-margin;return left,max(0,right-left+1)
+ def footer(self,index):
+  if self.circular:
+   left,width=self.round_span(214,26);self.local_tap(left+(index+.5)*width/3,227);return
+  self.local_tap((index+.5)*self.viewport[2]/3,self.viewport[3]-18)
+ def done(self):self.footer(2)
  def key(self,index):
+  if self.circular:
+   top=78+(index//4)*32;left,width=self.round_span(top,32);self.local_tap(left+(index%4+.5)*width/4,top+16);return
   x,y,w,h=self.viewport;cell_w=w//4;cell_h=(h-100)//4;self.local_tap((index%4)*cell_w+cell_w//2,64+(index//4)*cell_h+cell_h//2)
  def type(self,text):
   pages=['abcdefghijklmnop','qrstuvwxyz./:-_^','0123456789./:-_@','?&=#%+~!$(),;[]{}']
   for c in text:
-   if c==' ':self.local_tap(self.viewport[2]/2,self.viewport[3]-18);continue
+   if c==' ':self.footer(1);continue
    wanted=c.isupper()
    if c.isalpha() and wanted!=self.upper:
     while self.page!=1:self.next()

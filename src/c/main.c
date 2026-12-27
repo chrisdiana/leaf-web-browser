@@ -4,12 +4,17 @@
 #include "gesture.h"
 #include "image_transfer.h"
 #include "layout.h"
+#include "round_reader.h"
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define MAX(a,b) ((a)>(b)?(a):(b))
 typedef enum { HOME,READING,ACTIONS,LINKS,SETTINGS,BOOKMARKS,BOOKMARK_EDIT,KEYBOARD,REVIEW,DELETE_CONFIRM,ALERT,LINK_ACTIONS,IMAGES,IMAGE_VIEW } Screen;
 static Window *window;
 static Layer *body,*chrome;
 static BrowserLayout viewport;
+static RoundView round_view;
+static bool round_valid;
+static const Reader *round_source;
+static int round_scroll,round_height;
 static GFont font;
 static AppTimer *timer,*startup,*inline_timer;
 static Reader reader,preview;
@@ -42,8 +47,29 @@ static void schedule_inline(void);
 static GColor bg(void){return light?GColorWhite:GColorBlack;}
 static GColor fg(void){return light?GColorBlack:GColorWhite;}
 static int max_scroll(void);
+static bool round_display(void){
+#if defined(PBL_ROUND)
+ return true;
+#else
+ return false;
+#endif
+}
+static int header_height(void){return round_display()?52:28;}
+static int body_height(void){int h=viewport.height;if(screen==KEYBOARD||screen==REVIEW)h-=round_display()?52:36;else if(round_display())h-=16;return h-header_height();}
+static bool contains(GRect r,int x,int y){return x>=r.origin.x&&y>=r.origin.y&&x<r.origin.x+r.size.w&&y<r.origin.y+r.size.h;}
+static GRect footer_rect(int count,int index){
+ int width=viewport.width,y=viewport.height-36,height=36,left=0;
+ if(round_display()){y=214;height=26;BrowserSpan s=browser_round_span(width,y,height,4);left=s.x;width=s.width;}
+ int x=left+index*width/count,right=left+(index+1)*width/count;return GRect(x,y,right-x,height);
+}
+static GRect key_rect(int index){
+ int row=index/4,col=index%4;
+ if(round_display()){int y=78+row*32;BrowserSpan s=browser_round_span(viewport.width,y,32,4);int x=s.x+col*s.width/4,right=s.x+(col+1)*s.width/4;return GRect(x,y,right-x,32);}
+ int h=(layer_get_bounds(body).size.h-36)/4,w=viewport.width/4;return GRect(col*w,64+row*h,w,h);
+}
 static void redraw(void){
- if(body&&chrome){GRect root=layer_get_bounds(chrome),frame=layer_get_frame(body);int height=root.size.h-28-((screen==KEYBOARD||screen==REVIEW)?36:0);if(frame.size.h!=height){frame.size.h=height;layer_set_frame(body,frame);if(screen==READING)scroll_line=MIN(scroll_line,max_scroll());gesture_cancel(&gesture);}}
+ round_valid=false;
+ if(body&&chrome){GRect frame=layer_get_frame(body);int height=body_height();if(frame.size.h!=height){frame.size.h=height;layer_set_frame(body,frame);if(screen==READING)scroll_line=MIN(scroll_line,max_scroll());gesture_cancel(&gesture);}}
  if(body)layer_mark_dirty(body);
  if(chrome)layer_mark_dirty(chrome);
  schedule_inline();
@@ -58,11 +84,20 @@ static void fail(const char *s){
  if(!strcmp(op,"image")){clear_image();}busy=false;stop_timer();show_alert(s);
 }
 static int line_height(void){static const int mono[]={17,21,26},sans[]={18,22,30};return font_style?sans[font_index]:mono[font_index];}
-static int visible(void){return MAX(1,layer_get_bounds(body).size.h/line_height());}
-static int max_scroll(void){return MAX(0,(int)reader.lines-visible());}
 static int measure(const char *text,void *ctx){return graphics_text_layout_get_content_size(text,font,GRect(0,0,2000,80),GTextOverflowModeWordWrap,GTextAlignmentLeft).w;}
+static const RoundView *round_layout(const Reader *r,int scroll){
+ int height=layer_get_bounds(body).size.h;
+ if(!round_valid||round_source!=r||round_scroll!=scroll||round_height!=height){round_view_layout(&round_view,r,scroll,viewport.width,header_height(),height,line_height(),measure,NULL,r==&reader&&images_enabled?inline_images:NULL,r==&reader&&images_enabled?inline_count:0);round_source=r;round_scroll=scroll;round_height=height;round_valid=true;}
+ return &round_view;
+}
+static int visible(void){
+ if(round_display()&&has_page){const RoundView *v=round_layout(&reader,scroll_line);if(v->at_end)return MAX(1,reader.lines-scroll_line);int end=scroll_line;while(end+1<reader.lines&&reader.starts[end+1]<v->end_offset)end++;return MAX(1,MIN(end-scroll_line+1,(int)reader.lines-scroll_line-1));}
+ return MAX(1,layer_get_bounds(body).size.h/line_height());
+}
+static int max_scroll(void){if(round_display()&&has_page){const RoundView *v=round_layout(&reader,scroll_line);return v->at_end?MIN(scroll_line,MAX(0,(int)reader.lines-1)):MAX(0,(int)reader.lines-1);}return MAX(0,(int)reader.lines-visible());}
+static int wrap_width(void){if(round_display())return browser_round_span(viewport.width,header_height(),line_height()+3,6).width;return layer_get_bounds(body).size.w-16;}
 static void wrap(void){
- reader_wrap_pixels(&reader,layer_get_bounds(body).size.w-16,measure,NULL);
+ round_valid=false;reader_wrap_pixels(&reader,wrap_width(),measure,NULL);
  for(int i=0;i<inline_count;i++)inline_images[i].rows=0;
  if(images_enabled&&!reader_layout_images(&reader,inline_images,inline_count,IMAGE_SIDE+line_height()+8,line_height()))inline_count=0;
  scroll_line=MIN(scroll_line,max_scroll());
@@ -106,7 +141,7 @@ static bool request(const char *operation,const char *choice){
  if(!strcmp(operation,"cancel")||!strcmp(operation,"hello"))return true;
  busy_screen=screen;busy=true;reset_timeout();if(!strcmp(operation,"inlineImage"))redraw();else notice("Loading from phone...");return true;
 }
-static bool inline_visible(int i){return inline_images[i].rows&&inline_images[i].line<scroll_line+visible()&&inline_images[i].line+inline_images[i].rows>scroll_line;}
+static bool inline_visible(int i){if(round_display()){const RoundView *v=round_layout(&reader,scroll_line);for(int row=0;row<v->count;row++)if(v->rows[row].image_index==i&&v->rows[row].y<layer_get_bounds(body).size.h&&v->rows[row].y+v->rows[row].height>0)return true;return false;}return inline_images[i].rows&&inline_images[i].line<scroll_line+visible()&&inline_images[i].line+inline_images[i].rows>scroll_line;}
 static int inline_candidate(void){
  for(int i=0;i<inline_count;i++)if(inline_visible(i)&&inline_images[i].id==inline_loaded)return -1;
  for(int i=0;i<inline_count;i++)if(inline_visible(i)&&!(inline_failed&(1u<<inline_images[i].id)))return inline_images[i].id;
@@ -222,10 +257,11 @@ static int row_height(void){return tall_items?48:30;}
 static int menu_first(int rows){return MAX(0,selected-rows+1);}
 static int divider_index(void){if(screen==HOME)for(int i=0;i<count;i++)if(!strcmp(ids[i],"url"))return i;return -1;}
 static int menu_row_y(int index,int first){int divider=divider_index();return (index-first)*row_height()+((divider>=first&&index>=divider)?8:0);}
-static void draw_inline_image(GContext *g,const ReaderImage *im,int scroll){
- int y=((int)im->line-scroll)*line_height(),width=layer_get_bounds(body).size.w,x=(width-IMAGE_SIDE)/2,top=y+line_height()+4;
+static void draw_inline_at(GContext *g,const ReaderImage *im,int y){
+ int width=layer_get_bounds(body).size.w,x=(width-IMAGE_SIDE)/2,top=y+line_height()+4;
  char caption[96];int n=MIN((int)sizeof(caption)-1,im->end-im->start);memcpy(caption,reader.text+im->start,n);caption[n]=0;
- graphics_draw_text(g,caption,font,GRect(6,y,width-14,line_height()+3),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);
+ BrowserSpan span=round_display()?browser_round_span(width,header_height()+y,line_height()+3,6):(BrowserSpan){6,width-14};
+ if(span.width>0)graphics_draw_text(g,caption,font,GRect(span.x,y,span.width,line_height()+3),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);
  if(image&&inline_loaded==im->id){GSize size=gbitmap_get_bounds(image).size;graphics_context_set_compositing_mode(g,GCompOpSet);graphics_draw_bitmap_in_rect(g,image,GRect((width-size.w)/2,top+(IMAGE_SIDE-size.h)/2,size.w,size.h));}
  else{
   graphics_context_set_stroke_color(g,light?GColorLightGray:GColorDarkGray);graphics_draw_rect(g,GRect(x,top,IMAGE_SIDE,IMAGE_SIDE));
@@ -234,9 +270,10 @@ static void draw_inline_image(GContext *g,const ReaderImage *im,int scroll){
  }
 }
 static void draw_text_lines(GContext *g,Reader *r,int scroll,int height){
+ if(round_display()){const RoundView *v=round_layout(r,scroll);for(int i=0;i<v->count;i++){const RoundRow *row=&v->rows[i];if(row->image_index>=0){draw_inline_at(g,&inline_images[row->image_index],row->y);continue;}int end=row->end;while(end>row->start&&(r->text[end-1]=='\n'||r->text[end-1]==' '))end--;char text[64];int n=MIN(63,end-row->start);memcpy(text,r->text+row->start,n);text[n]=0;graphics_draw_text(g,text,font,GRect(row->x,row->y,row->width,line_height()+3),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);}return;}
  int rows=MAX(1,height/line_height());for(int i=scroll;i<r->lines&&i<scroll+rows;i++){
   int inline_index=r==&reader&&images_enabled?reader_image_at_line(inline_images,inline_count,i):-1;
-  if(inline_index>=0){draw_inline_image(g,&inline_images[inline_index],scroll);i=inline_images[inline_index].line+inline_images[inline_index].rows-1;continue;}
+  if(inline_index>=0){draw_inline_at(g,&inline_images[inline_index],((int)inline_images[inline_index].line-scroll)*line_height());i=inline_images[inline_index].line+inline_images[inline_index].rows-1;continue;}
   int start=r->starts[i],end=i+1<r->lines?r->starts[i+1]:strlen(r->text);while(end>start&&(r->text[end-1]=='\n'||r->text[end-1]==' '))end--;
   char line[64];int n=MIN(63,end-start);memcpy(line,r->text+start,n);line[n]=0;
   graphics_draw_text(g,line,font,GRect(6,(i-scroll)*line_height(),layer_get_bounds(body).size.w-14,line_height()+3),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);
@@ -244,15 +281,15 @@ static void draw_text_lines(GContext *g,Reader *r,int scroll,int height){
 }
 static void draw_keyboard(Layer *layer,GContext *g){
  GRect b=layer_get_bounds(layer);char draft[64];char *text=editor_text(&editor);size_t start=editor.cursor>22?editor.cursor-22:0,n=MIN(22,editor.cursor-start);memcpy(draft,text+start,n);draft[n]='|';snprintf(draft+n+1,sizeof(draft)-n-1,"%.20s",text+editor.cursor);
- graphics_draw_text(g,draft,fonts_get_system_font(FONT_KEY_GOTHIC_14),GRect(6,0,b.size.w-12,32),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);
- int top=36,h=(b.size.h-top)/4,w=b.size.w/4;
- for(int i=0;i<KEY_COUNT;i++){int x=(i%4)*w,y=top+(i/4)*h;char key[3]={keyboard_key(keyboard_page,i,upper),0,0};bool shift=key[0]=='^';if(shift){key[0]='A';key[1]='a';}
+ BrowserSpan draft_span=round_display()?browser_round_span(b.size.w,header_height(),26,6):(BrowserSpan){6,b.size.w-12};
+ graphics_draw_text(g,draft,fonts_get_system_font(FONT_KEY_GOTHIC_14),GRect(draft_span.x,0,draft_span.width,round_display()?26:32),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);
+ for(int i=0;i<KEY_COUNT;i++){GRect cell=key_rect(i);cell.origin.y-=header_height();int x=cell.origin.x,y=cell.origin.y,w=cell.size.w,h=cell.size.h;char key[3]={keyboard_key(keyboard_page,i,upper),0,0};bool shift=key[0]=='^';if(shift){key[0]='A';key[1]='a';}
   graphics_context_set_fill_color(g,selected==i?(light?GColorCeleste:GColorMidnightGreen):bg());graphics_fill_rect(g,GRect(x+1,y+1,w-2,h-2),3,GCornersAll);
   graphics_draw_text(g,key,fonts_get_system_font(h<26?FONT_KEY_GOTHIC_18_BOLD:FONT_KEY_GOTHIC_24_BOLD),GRect(x,y-1,w,h+2),GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);
  }
 }
-static void draw_row_icon(GContext *g,const char *id,int y,int height){
- int x=13,cy=y+height/2;graphics_context_set_stroke_color(g,fg());
+static void draw_row_icon(GContext *g,const char *id,int left,int y,int height){
+ int x=left+7,cy=y+height/2;graphics_context_set_stroke_color(g,fg());
  if(!strcmp(id,"resume")){graphics_draw_circle(g,GPoint(x,cy),7);graphics_draw_line(g,GPoint(x,cy-4),GPoint(x,cy));graphics_draw_line(g,GPoint(x,cy),GPoint(x+4,cy+2));}
  else if(!strcmp(id,"url")){graphics_draw_circle(g,GPoint(x,cy),7);graphics_draw_line(g,GPoint(x-7,cy),GPoint(x+7,cy));graphics_draw_line(g,GPoint(x,cy-7),GPoint(x,cy+7));graphics_draw_line(g,GPoint(x-5,cy-4),GPoint(x+5,cy-4));graphics_draw_line(g,GPoint(x-5,cy+4),GPoint(x+5,cy+4));}
  else {graphics_draw_circle(g,GPoint(x,cy),4);graphics_draw_circle(g,GPoint(x,cy),1);static const GPoint rays[]={{-7,0},{7,0},{0,-7},{0,7},{-5,-5},{5,5},{-5,5},{5,-5}};for(unsigned i=0;i<ARRAY_LENGTH(rays);i++)graphics_draw_line(g,GPoint(x+rays[i].x,cy+rays[i].y),GPoint(x+rays[i].x*4/7,cy+rays[i].y*4/7));}
@@ -261,39 +298,54 @@ static void draw_body(Layer *layer,GContext *g){
  GRect b=layer_get_bounds(layer);graphics_context_set_fill_color(g,bg());graphics_fill_rect(g,b,0,GCornerNone);graphics_context_set_text_color(g,fg());
  if(screen==IMAGE_VIEW){if(image){GSize size=gbitmap_get_bounds(image).size;graphics_context_set_compositing_mode(g,GCompOpSet);graphics_draw_bitmap_in_rect(g,image,GRect((b.size.w-size.w)/2,(b.size.h-size.h)/2,size.w,size.h));}return;}
  if(screen==KEYBOARD){draw_keyboard(layer,g);return;}
- if(screen==ALERT){graphics_draw_text(g,note,fonts_get_system_font(FONT_KEY_GOTHIC_24),GRect(8,12,b.size.w-16,b.size.h-40),GTextOverflowModeWordWrap,GTextAlignmentLeft,NULL);return;}
- if(screen==READING||screen==REVIEW){draw_text_lines(g,screen==READING?&reader:&preview,screen==READING?scroll_line:preview_scroll,b.size.h);
-  if(screen==READING){graphics_context_set_fill_color(g,light?GColorLightGray:GColorDarkGray);graphics_fill_rect(g,GRect(b.size.w-3,1,2,b.size.h-2),0,GCornerNone);int thumb=MAX(8,(b.size.h-2)*visible()/MAX(visible(),reader.lines)),y=max_scroll()?scroll_line*(b.size.h-2-thumb)/max_scroll():0;graphics_context_set_fill_color(g,GColorCadetBlue);graphics_fill_rect(g,GRect(b.size.w-3,1+y,2,thumb),0,GCornerNone);}return;
+ if(screen==ALERT){BrowserSpan span=round_display()?browser_round_span(b.size.w,header_height()+12,b.size.h-40,8):(BrowserSpan){8,b.size.w-16};graphics_draw_text(g,note,fonts_get_system_font(FONT_KEY_GOTHIC_24),GRect(span.x,12,span.width,b.size.h-40),GTextOverflowModeWordWrap,GTextAlignmentLeft,NULL);return;}
+ if(screen==READING||screen==REVIEW){
+  draw_text_lines(g,screen==READING?&reader:&preview,screen==READING?scroll_line:preview_scroll,b.size.h);
+  if(screen==READING){
+   int thumb=MAX(8,(b.size.h-2)*visible()/MAX(visible(),reader.lines)),y=max_scroll()?scroll_line*(b.size.h-2-thumb)/max_scroll():0;
+   if(round_display()){for(int row=1;row<b.size.h-1;row++){BrowserSpan span=browser_round_span(b.size.w,header_height()+row,1,2);int right=span.x+span.width-1;graphics_context_set_stroke_color(g,row>=y&&row<y+thumb?GColorCadetBlue:light?GColorLightGray:GColorDarkGray);graphics_draw_line(g,GPoint(right-1,row),GPoint(right,row));}}
+   else{graphics_context_set_fill_color(g,light?GColorLightGray:GColorDarkGray);graphics_fill_rect(g,GRect(b.size.w-3,1,2,b.size.h-2),0,GCornerNone);graphics_context_set_fill_color(g,GColorCadetBlue);graphics_fill_rect(g,GRect(b.size.w-3,1+y,2,thumb),0,GCornerNone);}
+  }return;
  }
  int height=row_height(),rows=b.size.h/height,n=row_count(),start=menu_first(rows);
- for(int i=start;i<n&&i<start+rows;i++){int y=menu_row_y(i,start);graphics_context_set_fill_color(g,i==selected?(light?GColorCeleste:GColorMidnightGreen):bg());graphics_fill_rect(g,GRect(0,y,b.size.w,height),0,GCornerNone);int left=6;if(screen==HOME&&(!strcmp(ids[i],"resume")||!strcmp(ids[i],"url")||!strcmp(ids[i],"settings"))){draw_row_icon(g,ids[i],y,height);left=29;}if(screen==HOME&&!strcmp(ids[i],"url")){graphics_context_set_stroke_color(g,light?GColorLightGray:GColorDarkGray);graphics_draw_line(g,GPoint(6,y-4),GPoint(b.size.w-6,y-4));}graphics_draw_text(g,row_label(i),fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(left,y+2+(height-30)/2,b.size.w-left-6,27),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);}
- if(n==0)graphics_draw_text(g,busy?"Loading...":"No entries",fonts_get_system_font(FONT_KEY_GOTHIC_24),GRect(8,20,b.size.w-16,b.size.h-24),GTextOverflowModeWordWrap,GTextAlignmentLeft,NULL);
+ for(int i=start;i<n&&i<start+rows;i++){
+  int y=menu_row_y(i,start),text_y=y+2+(height-30)/2;
+  BrowserSpan span=round_display()?browser_round_span(b.size.w,header_height()+text_y,27,6):(BrowserSpan){6,b.size.w-12};
+  graphics_context_set_fill_color(g,i==selected?(light?GColorCeleste:GColorMidnightGreen):bg());graphics_fill_rect(g,GRect(0,y,b.size.w,height),0,GCornerNone);
+  int left=span.x;
+  if(screen==HOME&&(!strcmp(ids[i],"resume")||!strcmp(ids[i],"url")||!strcmp(ids[i],"settings"))){draw_row_icon(g,ids[i],left,y,height);left+=23;}
+  if(screen==HOME&&!strcmp(ids[i],"url")){BrowserSpan rule=round_display()?browser_round_span(b.size.w,header_height()+y-4,1,6):(BrowserSpan){6,b.size.w-12};graphics_context_set_stroke_color(g,light?GColorLightGray:GColorDarkGray);graphics_draw_line(g,GPoint(rule.x,y-4),GPoint(rule.x+rule.width,y-4));}
+  if(span.width>0)graphics_draw_text(g,row_label(i),fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(left,text_y,span.width-(left-span.x),27),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);
+ }
+ if(n==0){BrowserSpan span=round_display()?browser_round_span(b.size.w,header_height()+20,b.size.h-24,8):(BrowserSpan){8,b.size.w-16};graphics_draw_text(g,busy?"Loading...":"No entries",fonts_get_system_font(FONT_KEY_GOTHIC_24),GRect(span.x,20,span.width,b.size.h-24),GTextOverflowModeWordWrap,GTextAlignmentLeft,NULL);}
 }
-static void draw_home_icon(GContext *g){
+static void draw_home_icon(GContext *g,int x,int y){
  static const GPoint outline[]={{7,19},{6,13},{9,8},{20,4},{21,13},{16,18},{7,19}};
  graphics_context_set_stroke_color(g,GColorWhite);
- for(unsigned i=1;i<ARRAY_LENGTH(outline);i++)graphics_draw_line(g,outline[i-1],outline[i]);
- graphics_draw_line(g,GPoint(6,22),GPoint(18,7));
- graphics_draw_line(g,GPoint(10,17),GPoint(10,12));
- graphics_draw_line(g,GPoint(13,13),GPoint(18,13));
+ for(unsigned i=1;i<ARRAY_LENGTH(outline);i++)graphics_draw_line(g,GPoint(outline[i-1].x+x,outline[i-1].y+y),GPoint(outline[i].x+x,outline[i].y+y));
+ graphics_draw_line(g,GPoint(6+x,22+y),GPoint(18+x,7+y));
+ graphics_draw_line(g,GPoint(10+x,17+y),GPoint(10+x,12+y));
+ graphics_draw_line(g,GPoint(13+x,13+y),GPoint(18+x,13+y));
 }
 static void draw_chrome(Layer *layer,GContext *g){
- GRect b=layer_get_bounds(layer);graphics_context_set_fill_color(g,bg());graphics_fill_rect(g,b,0,GCornerNone);graphics_context_set_fill_color(g,GColorMidnightGreen);graphics_fill_rect(g,GRect(0,0,b.size.w,27),0,GCornerNone);graphics_context_set_text_color(g,GColorWhite);
+ GRect b=layer_get_bounds(layer);graphics_context_set_fill_color(g,bg());graphics_fill_rect(g,b,0,GCornerNone);graphics_context_set_fill_color(g,GColorMidnightGreen);graphics_fill_rect(g,GRect(0,0,b.size.w,header_height()-1),0,GCornerNone);graphics_context_set_text_color(g,GColorWhite);
  char heading[48];const char *h=screen==HOME?"LEAF BROWSER":screen==ACTIONS?"PAGE ACTIONS":screen==LINKS?"LINKS":screen==IMAGES?"IMAGES":screen==IMAGE_VIEW?"IMAGE":screen==SETTINGS?"SETTINGS":screen==BOOKMARKS?"BOOKMARKS":screen==BOOKMARK_EDIT?"EDIT BOOKMARK":screen==DELETE_CONFIRM?"DELETE BOOKMARK?":screen==REVIEW?(editor.search?"REVIEW SEARCH":"REVIEW TEXT"):screen==ALERT?"NOTICE":screen==LINK_ACTIONS?link_title:title;
- if(screen==KEYBOARD){snprintf(heading,sizeof(heading),"< %s  %d/4  >",keyboard_page<2?(upper?"ABC":"abc"):keyboard_page==2?"123":"Symbols",keyboard_page+1);h=heading;if(selected==19){graphics_context_set_fill_color(g,GColorDarkGray);graphics_fill_rect(g,GRect(0,0,b.size.w,27),0,GCornerNone);}}
+ if(screen==KEYBOARD){snprintf(heading,sizeof(heading),"< %s  %d/4  >",keyboard_page<2?(upper?"ABC":"abc"):keyboard_page==2?"123":"Symbols",keyboard_page+1);h=heading;if(selected==19){graphics_context_set_fill_color(g,GColorDarkGray);graphics_fill_rect(g,GRect(0,0,b.size.w,header_height()-1),0,GCornerNone);}}
  bool progress=screen==READING&&has_page;
  if(busy&&!inline_busy())h="Loading...";
- int left=screen==HOME?29:6;if(screen==HOME)draw_home_icon(g);
- graphics_draw_text(g,h,fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(left,1,b.size.w-left-(progress?60:6),24),GTextOverflowModeTrailingEllipsis,GTextAlignmentLeft,NULL);
- if(progress){char percent[8];snprintf(percent,sizeof(percent),"%d%%%s",reader_progress(page,pages,scroll_line,reader.lines,visible()),truncated?"*":"");graphics_draw_text(g,percent,fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(b.size.w-54,1,48,24),GTextOverflowModeTrailingEllipsis,GTextAlignmentRight,NULL);}
+ int heading_y=round_display()?26:1;BrowserSpan span=round_display()?browser_round_span(b.size.w,heading_y,24,6):(BrowserSpan){6,b.size.w-12};
+ int left=span.x;if(screen==HOME){draw_home_icon(g,left-6,heading_y-1);left+=23;}
+ int percent_width=round_display()?44:48;
+ graphics_draw_text(g,h,fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(left,heading_y,span.width-(left-span.x)-(progress?percent_width+6:0),24),GTextOverflowModeTrailingEllipsis,round_display()&&!progress&&screen!=HOME?GTextAlignmentCenter:GTextAlignmentLeft,NULL);
+ if(progress){char percent[8];snprintf(percent,sizeof(percent),"%d%%%s",reader_progress(page,pages,scroll_line,reader.lines,visible()),truncated?"*":"");graphics_draw_text(g,percent,fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(span.x+span.width-percent_width,heading_y,percent_width,24),GTextOverflowModeTrailingEllipsis,GTextAlignmentRight,NULL);}
  graphics_context_set_text_color(g,fg());
- if(screen==KEYBOARD&&!busy){const char *keys[]={"Delete","Space","Done"};for(int i=0;i<3;i++){bool active=selected==16+i;graphics_context_set_fill_color(g,active?(light?GColorCeleste:GColorMidnightGreen):bg());graphics_fill_rect(g,GRect(i*b.size.w/3,b.size.h-36,b.size.w/3,36),0,GCornerNone);graphics_draw_text(g,keys[i],fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(i*b.size.w/3,b.size.h-31,b.size.w/3,30),GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);}return;}
- if(screen==REVIEW&&!busy){graphics_draw_text(g,keyboard_return==BOOKMARK_EDIT?"Use text":editor.search?"Search this site":"Open page",fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(6,b.size.h-32,b.size.w-12,30),GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);}
-
+ if(screen==KEYBOARD&&!busy){const char *keys[]={"Delete","Space","Done"};for(int i=0;i<3;i++){GRect cell=footer_rect(3,i);bool active=selected==16+i;graphics_context_set_fill_color(g,active?(light?GColorCeleste:GColorMidnightGreen):bg());graphics_fill_rect(g,cell,0,GCornerNone);cell.origin.y+=round_display()?-1:5;graphics_draw_text(g,keys[i],fonts_get_system_font(round_display()?FONT_KEY_GOTHIC_14_BOLD:FONT_KEY_GOTHIC_18_BOLD),cell,GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);}return;}
+ if(screen==REVIEW&&!busy){GRect button=round_display()?footer_rect(1,0):GRect(6,b.size.h-32,b.size.w-12,30);graphics_draw_text(g,keyboard_return==BOOKMARK_EDIT?"Use text":editor.search?"Search this site":"Open page",fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),button,GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);}
 }
+
 static void begin_keyboard(bool name,Screen destination){editor.name=name;snprintf(original,sizeof(original),"%s",editor_text(&editor));editor.cursor=strlen(editor_text(&editor));keyboard_return=destination;keyboard_page=0;upper=false;selected=0;screen=KEYBOARD;notice("Swipe: pages / Hold Select: review");}
 static void begin_search(Screen from){memset(&editor,0,sizeof(editor));editor.target=-1;editor.search=true;begin_keyboard(false,from);}
-static void review_text(void){if(!editor_text(&editor)[0]){show_alert("Enter some text first");return;}snprintf(preview.text,sizeof(preview.text),"%s",editor_text(&editor));reader_wrap_pixels(&preview,layer_get_bounds(body).size.w-16,measure,NULL);preview_scroll=0;screen=REVIEW;notice(keyboard_return==BOOKMARK_EDIT?"Select or tap below: use text / Back: edit":editor.search?"Select or tap below: search this site / Back: edit":"Select or tap below: open URL / Back: edit");}
+static void review_text(void){if(!editor_text(&editor)[0]){show_alert("Enter some text first");return;}snprintf(preview.text,sizeof(preview.text),"%s",editor_text(&editor));round_valid=false;reader_wrap_pixels(&preview,wrap_width(),measure,NULL);preview_scroll=0;screen=REVIEW;notice(keyboard_return==BOOKMARK_EDIT?"Select or tap below: use text / Back: edit":editor.search?"Select or tap below: search this site / Back: edit":"Select or tap below: open URL / Back: edit");}
 static void cancel_editor(void){snprintf(editor_text(&editor),editor.name?NAME_CAP:URL_CAP,"%s",original);screen=keyboard_return;selected=0;notice("Edit cancelled");}
 static void keyboard_choose(void){
  if(selected<16){char c=keyboard_key(keyboard_page,selected,upper);if(c=='^')upper=!upper;else if(!editor_insert(&editor,c))show_alert("Text full or unsupported character");}
@@ -306,7 +358,7 @@ static void keyboard_choose(void){
 static void move(int delta){
  if((busy&&!inline_busy())||screen==IMAGE_VIEW)return;
  if(screen==READING){scroll_line=MAX(0,MIN(max_scroll(),scroll_line+delta));snprintf(note,sizeof(note),"Up/Down: scroll");}
- else if(screen==REVIEW)preview_scroll=MAX(0,MIN(MAX(0,(int)preview.lines-visible()),preview_scroll+delta));
+ else if(screen==REVIEW){int maximum=MAX(0,(int)preview.lines-visible());if(round_display())maximum=round_layout(&preview,preview_scroll)->at_end?preview_scroll:MAX(0,(int)preview.lines-1);preview_scroll=MAX(0,MIN(maximum,preview_scroll+delta));}
  else {int n=row_count();if(n)selected=(selected+delta+n)%n;}
  redraw();
 }
@@ -368,7 +420,7 @@ static void hold_select(ClickRecognizerRef r,void *ctx){if(!busy&&screen==KEYBOA
 static uint32_t now_ms(void){time_t s;uint16_t ms;time_ms(&s,&ms);return (uint32_t)s*1000+ms;}
 static void touch(const TouchEvent *e,void *ctx){
  if(!touch_enabled||!touch_service_is_enabled()||e->non_navigational||window_stack_get_top_window()!=window){gesture_cancel(&gesture);return;}
- int x,y;if(!browser_layout_local(viewport,e->x,e->y,&x,&y)){gesture_cancel(&gesture);return;}
+ int x,y;if(!browser_layout_local(viewport,e->x,e->y,&x,&y)||(round_display()&&!browser_round_contains(viewport.width,x,y))){gesture_cancel(&gesture);return;}
  TouchEvent local=*e;local.x=x;local.y=y;e=&local;
  GRect b=layer_get_bounds(chrome);
  if(e->type==TouchEvent_Touchdown){gesture_begin(&gesture,e->x,e->y,b.size.w,b.size.h,now_ms(),false);touch_screen=screen;touch_selected=selected;return;}
@@ -381,19 +433,28 @@ static void touch(const TouchEvent *e,void *ctx){
   if(a==GESTURE_LEFT||a==GESTURE_UP){keyboard_page=(keyboard_page+1)%KEY_PAGES;selected=0;}
   else if(a==GESTURE_RIGHT||a==GESTURE_DOWN){keyboard_page=(keyboard_page+KEY_PAGES-1)%KEY_PAGES;selected=0;}
   else if(a==GESTURE_TAP||a==GESTURE_HOLD){
-   if(e->y<28){keyboard_page=(keyboard_page+(e->x<b.size.w/2?KEY_PAGES-1:1))%KEY_PAGES;selected=0;}
-   else if(e->y<64){editor_cursor(&editor,e->x<b.size.w/2?-1:1);}
-   else if(e->y>=b.size.h-36){selected=16+MIN(2,e->x*3/b.size.w);keyboard_choose();}
-   else {int h=layer_get_bounds(body).size.h-36;selected=MIN(3,(e->y-64)*4/h)*4+MIN(3,e->x*4/b.size.w);keyboard_choose();}
+   if(e->y<header_height()){keyboard_page=(keyboard_page+(e->x<b.size.w/2?KEY_PAGES-1:1))%KEY_PAGES;selected=0;}
+   else if(e->y<(round_display()?78:64)){editor_cursor(&editor,e->x<b.size.w/2?-1:1);}
+   else{bool chosen=false;for(int i=0;i<3;i++)if(contains(footer_rect(3,i),e->x,e->y)){selected=16+i;keyboard_choose();chosen=true;break;}if(!chosen)for(int i=0;i<16;i++)if(contains(key_rect(i),e->x,e->y)){selected=i;keyboard_choose();break;}}
+
   }
  }else if(a==GESTURE_RIGHT)back(NULL,NULL);
  else if(a==GESTURE_UP||a==GESTURE_DOWN){int n=screen==READING||screen==REVIEW?3:2;int delta=a==GESTURE_UP?n:-n;if(screen!=READING&&screen!=REVIEW)delta=MAX(0,MIN(row_count()-1,selected+delta))-selected;move(delta);}
  else if(a==GESTURE_TAP||a==GESTURE_HOLD){
-  if(e->y<28)back(NULL,NULL);
-  else if(screen==READING){int inline_index=images_enabled?reader_image_at_line(inline_images,inline_count,scroll_line+(e->y-28)/line_height()):-1;if(inline_index>=0){int id=inline_images[inline_index].id;inline_failed&=~(1u<<id);if(inline_loaded!=id){char choice[12];snprintf(choice,sizeof(choice),"%d",id);request("inlineImage",choice);}return;}int at=reader_hit_offset(&reader,scroll_line,e->x-6,e->y-28,layer_get_bounds(body).size.h,line_height(),measure,NULL);if(at>=0){char offset[16];snprintf(offset,sizeof(offset),"%d",at);request(a==GESTURE_HOLD?"holdLink":"tapLink",offset);}else select_click(NULL,NULL);}
+  if(e->y<header_height())back(NULL,NULL);
+  else if(screen==READING){
+   int y=e->y-header_height(),inline_index=-1;
+   const RoundView *view=round_display()?round_layout(&reader,scroll_line):NULL;
+   if(view){for(int i=0;i<view->count;i++){const RoundRow *row=&view->rows[i];if(row->image_index>=0&&y>=row->y&&y<row->y+row->height){inline_index=row->image_index;break;}}}
+   else if(images_enabled)inline_index=reader_image_at_line(inline_images,inline_count,scroll_line+y/line_height());
+   if(inline_index>=0){int id=inline_images[inline_index].id;inline_failed&=~(1u<<id);if(inline_loaded!=id){char choice[12];snprintf(choice,sizeof(choice),"%d",id);request("inlineImage",choice);}return;}
+   int at=view?round_view_hit(view,&reader,e->x,y,measure,NULL):reader_hit_offset(&reader,scroll_line,e->x-6,y,layer_get_bounds(body).size.h,line_height(),measure,NULL);
+   if(at>=0){char offset[16];snprintf(offset,sizeof(offset),"%d",at);request(a==GESTURE_HOLD?"holdLink":"tapLink",offset);}else select_click(NULL,NULL);
+  }
   else if(screen==ALERT||screen==IMAGE_VIEW)select_click(NULL,NULL);
-  else if(screen==REVIEW){if(e->y>=b.size.h-36)select_click(NULL,NULL);}
-  else if(e->y<28+layer_get_bounds(body).size.h){int height=row_height(),rows=layer_get_bounds(body).size.h/height,first=MAX(0,touch_selected-rows+1),y=e->y-28,divider=divider_index();if(divider>=first){int gap=(divider-first)*height;if(y>=gap&&y<gap+8)return;if(y>=gap+8)y-=8;}int row=y/height,index=first+row;if(row<rows&&index<row_count()){selected=index;if(screen==LINKS&&a==GESTURE_HOLD)link_actions();else select_click(NULL,NULL);}}
+  else if(screen==REVIEW){if(contains(footer_rect(1,0),e->x,e->y))select_click(NULL,NULL);}
+  else if(e->y<header_height()+layer_get_bounds(body).size.h){int height=row_height(),rows=layer_get_bounds(body).size.h/height,first=MAX(0,touch_selected-rows+1),y=e->y-header_height(),divider=divider_index();if(divider>=first){int gap=(divider-first)*height;if(y>=gap&&y<gap+8)return;if(y>=gap+8)y-=8;}int row=y/height,index=first+row;if(row<rows&&index<row_count()){selected=index;if(screen==LINKS&&a==GESTURE_HOLD)link_actions();else select_click(NULL,NULL);}}
+
  }redraw();
 }
 #endif
@@ -419,7 +480,7 @@ static void init(void){
 #else
  viewport=browser_layout(bounds.size.w,bounds.size.h,false);
 #endif
- chrome=layer_create(GRect(viewport.x,viewport.y,viewport.width,viewport.height));body=layer_create(GRect(viewport.x,viewport.y+28,viewport.width,viewport.height-28));if(!chrome||!body||!load_font(font_style,font_index))return;
+ chrome=layer_create(GRect(viewport.x,viewport.y,viewport.width,viewport.height));body=layer_create(GRect(viewport.x,viewport.y+header_height(),viewport.width,body_height()));if(!chrome||!body||!load_font(font_style,font_index))return;
  layer_set_update_proc(chrome,draw_chrome);layer_add_child(window_get_root_layer(window),chrome);layer_set_update_proc(body,draw_body);layer_add_child(window_get_root_layer(window),body);local_home();
  app_message_register_inbox_received(receive);app_message_register_inbox_dropped(dropped);app_message_register_outbox_failed(out_failed);app_message_open(1024,1024);window_stack_push(window,true);touch_sync();startup=app_timer_register(1000,handshake,NULL);
 }

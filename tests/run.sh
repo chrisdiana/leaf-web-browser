@@ -18,3 +18,6 @@ cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g tests/test_ima
 
 cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g tests/test_layout.c src/c/layout.c -o "$task_tmp/layout"
 "$task_tmp/layout"
+
+cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g tests/test_round_reader.c src/c/round_reader.c src/c/layout.c src/c/reader.c -o "$task_tmp/round"
+"$task_tmp/round"

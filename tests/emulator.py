@@ -23,6 +23,7 @@ class Handler(BaseHTTPRequestHandler):
  def log_message(self,*args):pass
 
 def run(*args,input=None):
+ if args==('install',) and os.environ.get('LEAF_TEST_PBW'):args=('install',os.environ['LEAF_TEST_PBW'])
  p=subprocess.run([PEBBLE,*args,*CONNECTION],cwd=ROOT,input=input,text=True,capture_output=True,timeout=50)
  if p.returncode:raise RuntimeError(p.stdout+p.stderr)
  return p.stdout

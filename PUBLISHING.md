@@ -48,3 +48,7 @@ Reference: https://developer.repebble.com/guides/appstore-publishing/preparing-a
 The owner authorized publishing version 1.10.0 for Time 2 only, with Sans Medium and taller rows as fresh-install defaults. `package.json` targets Emery only. Round 2 code, tests and screenshots remain in source for a future release; do not upload the earlier dual-platform candidate.
 
 The final PBW must list only Emery and contain no Gabbro binary or resources. Use `store/published.json` for the verified release download and publication details. Preserve the existing author, GitHub link, banner, icons and five Emery screenshots.
+
+## Full-circle Round preview
+
+The 1.11.0 source candidate reworks the Round 2 UI to use the full circular screen. `tools/build_round_preview.py` produces a separate local preview in an isolated build directory. The root manifest remains Emery-only; the published 1.10.0 artifact and store listing are unchanged. Do not publish the preview without a new explicit instruction.

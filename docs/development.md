@@ -55,11 +55,14 @@ See [publishing guide](../PUBLISHING.md) for the release review checklist and `s
 
 ## Round 2 acceptance
 
-The published PBW targets Emery only. To build the unreleased round implementation locally, add `gabbro` alongside `emery` in `package.json` before building. Restore the Emery-only target list before preparing a store release. Unit checks cover circle-safe geometry and touch-coordinate translation. The Round 2 acceptance test uses its own emulator state in `build/emulator-gabbro.json`, separate from Time 2. The `--store` flag uses another isolated release emulator. Start with fresh test flash (stop that specific test emulator before rerunning with `--fresh`):
+The store manifest stays Emery-only. The local preview builder copies only build inputs to an isolated project under `build/`, enables Gabbro there, and writes a separate preview PBW. It does not change the store manifest or publish anything.
 
 ```sh
+~/.local/share/uv/tools/pebble-tool/bin/python tools/build_round_preview.py
 ~/.local/share/uv/tools/pebble-tool/bin/python tests/start_emulator.py --platform gabbro --fresh
-~/.local/share/uv/tools/pebble-tool/bin/python tests/emulator_round.py
+LEAF_TEST_PBW="$PWD/releases/leaf-web-browser-1.11.0-round-preview.pbw" ~/.local/share/uv/tools/pebble-tool/bin/python tests/emulator_round.py
 ```
 
-It exercises touch links, Back, the URL keyboard, site search, dark mode, taller rows, inline WebP previews and allocation cleanup. Native captures are in `screenshots/gabbro_*.png`; test logs stay local.
+Use fresh test flash for the default-setting checks; stop that specific private emulator before repeating `--fresh`. `--store` selects a separate release-test emulator. Emulator ports, flash and logs stay local.
+
+Native tests cover circular chord bounds, variable-width text flow, proportional link offsets, image phases and terminal scrolling. The emulator acceptance checks menus, scrolled links, the final text, URL/search typing, dark mode, taller rows, images and allocation cleanup. `LEAF_TEST_PBW` also lets the Time 2 checks install the preview without replacing the published artifact.

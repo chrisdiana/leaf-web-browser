@@ -25,4 +25,4 @@ No proxy server, API key, or additional phone app is needed. The phone downloads
 
 ## Round display layout
 
-Round 2 uses a centered 182 × 182 safe viewport inside its circular screen. The title, progress indicator, reader, menus, image previews and keyboard share this geometry. Touch coordinates are translated into the viewport, and contacts outside it are ignored. Time 2 retains its full rectangular viewport.
+The unreleased Round 2 preview uses the full 260 × 260 circular display. Each text line wraps to the available chord at its height; menus and keyboard rows use the same circular geometry. The title and progress sit in a curved header cap, with a scrollbar following the edge. Link taps use the exact source offsets of the rendered lines, including after scrolling. Image slots retain their scroll phase. Time 2 retains its rectangular layout.
