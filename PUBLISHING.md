@@ -56,3 +56,7 @@ The 1.11.0 source candidate reworks the Round 2 UI to use the full circular scre
 ## 1.11.0 release candidate
 
 Release preparation is authorized for Emery and Gabbro. The candidate has not been published. The selected five native screenshots per platform and existing banner/icons are included in the local kit. Round hardware acceptance remains outstanding; emulator checks passed. Publish only on a subsequent explicit instruction.
+
+## 1.11.0 published
+
+Published December 29, 2026 under Chris Diana for Emery and Gabbro. The downloaded PBW and all screenshots, banners and icons were verified. Round screenshot comparisons exclude unused pixels outside the circular display. See local `store/published.json` for the publication record.

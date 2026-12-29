@@ -2,11 +2,20 @@
 from pathlib import Path
 import hashlib, io, json, os, shutil, subprocess, zipfile
 import requests
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageStat, ImageDraw
 from pebble_tool.account import get_account
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://appstore-api.repebble.com'
+
+def comparison(image, platform):
+    rgb = image.convert('RGB')
+    if platform == 'gabbro':
+        mask = Image.new('L', image.size, 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, image.width-1, image.height-1), fill=255)
+        rgb = Image.composite(rgb, Image.new('RGB', image.size, 'black'), mask)
+    return rgb
+
 
 def main():
     os.chdir(ROOT)
@@ -99,11 +108,11 @@ def main():
         for url in asset['screenshots']:
             response = requests.get(absolute(url), timeout=45)
             response.raise_for_status()
-            remote[url] = Image.open(io.BytesIO(response.content)).convert('RGB')
+            remote[url] = comparison(Image.open(io.BytesIO(response.content)), platform)
         remaining = list(remote)
         ordered = []
         for path in shots_by_platform[platform]:
-            local = Image.open(path).convert('RGB')
+            local = comparison(Image.open(path), platform)
             candidates = [url for url in remaining if remote[url].size == local.size]
             assert candidates, 'Missing matching screenshot dimensions for ' + path
             match = min(candidates, key=lambda url: sum(ImageStat.Stat(ImageChops.difference(remote[url], local)).mean))
@@ -135,7 +144,10 @@ def main():
         assert remote_image.size == local.size
         def visible(im):
             return Image.alpha_composite(Image.new('RGBA', im.size, 'white'), im.convert('RGBA')).convert('RGB')
-        error = ImageStat.Stat(ImageChops.difference(visible(remote_image), visible(local))).mean
+        remote_visible, local_visible = visible(remote_image), visible(local)
+        if platform == 'gabbro' and Path(path).name.startswith('gabbro_'):
+            remote_visible, local_visible = comparison(remote_visible, platform), comparison(local_visible, platform)
+        error = ImageStat.Stat(ImageChops.difference(remote_visible, local_visible)).mean
         assert max(error) < 3, (path, error)
         item = {'path': path, 'url': absolute(url), 'mean_absolute_rgb_error': error}
         if platform is not None:

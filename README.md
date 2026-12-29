@@ -16,7 +16,7 @@ A small, readable web browser for Pebble Time 2 and Pebble Round 2. Open webpage
 
 [Install from the Pebble app store](https://apps.repebble.com/a4180fb57d6f4613ae152284).
 
-Version 1.11.0 is prepared for Time 2 and Round 2; the store currently serves the Time 2-only 1.10.0 release.
+Version 1.11.0 is available in the Pebble app store for Time 2 and Round 2.
 
 Requires a paired phone, a current Pebble mobile app and Internet access. Works best with simple, text-rich sites. Pages requiring JavaScript, website login or bot challenges may not work. Video and general forms are not supported.
 
