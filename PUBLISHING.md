@@ -64,3 +64,7 @@ Published December 29, 2026 under Chris Diana for Emery and Gabbro. The download
 ## 1.12.0 candidate (not published)
 
 Implements bookmark search, safe async bookmark saves, graceful position-storage failures, debounced reading checkpoints with local recovery, continuation prompts and Retry with HTTP429 cooldowns. Unit regressions and both emulator acceptance runs passed. The live store remains 1.11.0.
+
+## 1.12.0 published
+
+Published December 31, 2026 under Chris Diana for Time 2 (Emery) and Round 2 (Gabbro). The downloaded PBW and all selected screenshots, banners and icons were verified. Includes bookmark search, safer saves, storage-failure recovery, position autosave, continuation prompts and Retry with rate-limit cooldowns.

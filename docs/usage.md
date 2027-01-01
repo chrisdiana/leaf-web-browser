@@ -59,7 +59,7 @@ Round 2 support is available in the 1.11.0 store release alongside Time 2. All c
 
 ![Round 2 reader](../screenshots/gabbro_reading.png)
 
-## Reading and recovery improvements (1.12.0 candidate)
+## Reading and recovery improvements (1.12.0)
 
 Scroll again at the end of a text chunk to get a Continue reading prompt; Select loads the next chunk and Back keeps your place. Reading position is saved after a short pause, with local recovery data for app restarts. Phone storage failures do not stop reading. Website failures offer Select to Retry and Back to dismiss; HTTP 429 cooldowns honor the website’s Retry-After response.
 
