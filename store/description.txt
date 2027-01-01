@@ -2,7 +2,7 @@ Leaf Web Browser brings a small, readable web to your Pebble Time 2 or Pebble Ro
 
 - Read webpages and follow links with touch or buttons.
 - Enter URLs and search sites with supported search forms.
-- Manage bookmarks on your watch or phone, with import/export backups.
+- Manage and search bookmarks on your watch or phone, with import/export backups.
 - Choose light/dark themes, fonts, text sizes and taller touch targets.
 - View optional inline JPEG, PNG and WebP previews. Images default to Off.
 

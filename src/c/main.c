@@ -7,7 +7,7 @@
 #include "round_reader.h"
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define MAX(a,b) ((a)>(b)?(a):(b))
-typedef enum { HOME,READING,ACTIONS,LINKS,SETTINGS,BOOKMARKS,BOOKMARK_EDIT,KEYBOARD,REVIEW,DELETE_CONFIRM,ALERT,LINK_ACTIONS,IMAGES,IMAGE_VIEW } Screen;
+typedef enum { HOME,READING,ACTIONS,LINKS,SETTINGS,BOOKMARKS,BOOKMARK_EDIT,KEYBOARD,REVIEW,DELETE_CONFIRM,ALERT,LINK_ACTIONS,IMAGES,IMAGE_VIEW,BOOKMARK_RESULTS } Screen;
 static Window *window;
 static Layer *body,*chrome;
 static BrowserLayout viewport;
@@ -16,9 +16,15 @@ static bool round_valid;
 static const Reader *round_source;
 static int round_scroll,round_height;
 static GFont font;
-static AppTimer *timer,*startup,*inline_timer;
+static AppTimer *timer,*startup,*inline_timer,*position_timer;
+static bool retry_alert,continue_alert,position_dirty;
+typedef struct {char session[40],doc[16];int page,scroll;} ReadingPosition;
+static ReadingPosition saved_position;
 static Reader reader,preview;
 static Editor editor;
+static char bookmark_query[URL_CAP];
+static int bookmark_search_offset;
+static Screen bookmark_search_return=HOME;
 static GBitmap *image;
 static int image_received,image_width,image_height,image_offset;
 static bool images_enabled=false; // Fresh installs opt in to image downloads.
@@ -76,12 +82,24 @@ static void redraw(void){
 }
 static void notice(const char *s){snprintf(note,sizeof(note),"%s",s);redraw();}
 static void stop_timer(void){if(timer){app_timer_cancel(timer);timer=NULL;}}
-static void show_alert(const char *s){if(screen!=ALERT)alert_return=screen;screen=ALERT;notice(s);}
+static void show_alert(const char *s){retry_alert=continue_alert=false;if(screen!=ALERT)alert_return=screen;screen=ALERT;notice(s);}
+static bool navigation_op(void){return !strcmp(op,"openUrl")||!strcmp(op,"siteSearch")||!strcmp(op,"resume")||!strcmp(op,"bookmarkOpen")||!strcmp(op,"link")||!strcmp(op,"tapLink")||!strcmp(op,"refresh")||!strcmp(op,"retry");}
+static void navigation_error(const char *s){bool retry=navigation_op();char message[128];snprintf(message,sizeof(message),retry?"%.89s\nSelect: Retry / Back: Dismiss":"%.127s",s);show_alert(message);retry_alert=retry;}
+static void checkpoint_position(void *ctx){
+ position_timer=NULL;
+ if(position_dirty&&has_page){snprintf(saved_position.session,sizeof(saved_position.session),"%s",session);snprintf(saved_position.doc,sizeof(saved_position.doc),"%s",doc);saved_position.page=page;saved_position.scroll=scroll_line;persist_write_data(7,&saved_position,sizeof(saved_position));}
+ if(!position_dirty||!ready)return;
+ if(busy){position_timer=app_timer_register(1000,checkpoint_position,NULL);return;}
+ DictionaryIterator *it=NULL;if(app_message_outbox_begin(&it)!=APP_MSG_OK||!it){position_timer=app_timer_register(1000,checkpoint_position,NULL);return;}
+ dict_write_cstring(it,MESSAGE_KEY_Op,"checkpoint");dict_write_int32(it,MESSAGE_KEY_Request,0);dict_write_cstring(it,MESSAGE_KEY_Session,saved_position.session);dict_write_cstring(it,MESSAGE_KEY_Doc,saved_position.doc);dict_write_int32(it,MESSAGE_KEY_Page,saved_position.page);dict_write_int32(it,MESSAGE_KEY_Scroll,saved_position.scroll);
+ if(app_message_outbox_send()==APP_MSG_OK)position_dirty=false;else position_timer=app_timer_register(1000,checkpoint_position,NULL);
+}
+static void position_changed(void){position_dirty=true;if(position_timer)app_timer_cancel(position_timer);position_timer=app_timer_register(750,checkpoint_position,NULL);}
 static void clear_image(void){if(image)gbitmap_destroy(image);image=NULL;image_received=image_width=image_height=0;inline_loaded=-1;}
 static bool inline_busy(void){return busy&&!strcmp(op,"inlineImage");}
 static void fail(const char *s){
  if(!strcmp(op,"inlineImage")){if(inline_target>=0&&inline_target<32)inline_failed|=1u<<inline_target;clear_image();busy=false;stop_timer();APP_LOG(APP_LOG_LEVEL_WARNING,"INLINE image %d: %.80s",inline_target,s);redraw();return;}
- if(!strcmp(op,"image")){clear_image();}busy=false;stop_timer();show_alert(s);
+ if(!strcmp(op,"image")){clear_image();}busy=false;stop_timer();navigation_error(s);
 }
 static int line_height(void){static const int mono[]={17,21,26},sans[]={18,22,30};return font_style?sans[font_index]:mono[font_index];}
 static int measure(const char *text,void *ctx){return graphics_text_layout_get_content_size(text,font,GRect(0,0,2000,80),GTextOverflowModeWordWrap,GTextAlignmentLeft).w;}
@@ -133,7 +151,7 @@ static bool request(const char *operation,const char *choice){
  dict_write_cstring(it,MESSAGE_KEY_Op,operation);dict_write_int32(it,MESSAGE_KEY_Request,request_id);dict_write_cstring(it,MESSAGE_KEY_Session,session);
  if(has_page){dict_write_cstring(it,MESSAGE_KEY_Doc,doc);dict_write_int32(it,MESSAGE_KEY_Page,page);dict_write_int32(it,MESSAGE_KEY_Scroll,scroll_line);}
  if(choice)dict_write_cstring(it,MESSAGE_KEY_Choice,choice);
- if(!strcmp(operation,"openUrl")||!strcmp(operation,"siteSearch")||!strcmp(operation,"bookmarkSave"))dict_write_cstring(it,MESSAGE_KEY_Url,editor.url);
+ if(!strcmp(operation,"openUrl")||!strcmp(operation,"siteSearch")||!strcmp(operation,"bookmarkSearch")||!strcmp(operation,"bookmarkSave"))dict_write_cstring(it,MESSAGE_KEY_Url,editor.url);
  if(!strcmp(operation,"bookmarkSave"))dict_write_cstring(it,MESSAGE_KEY_Label,editor.label);
  if(!strncmp(operation,"bookmark",8))dict_write_int32(it,MESSAGE_KEY_Revision,(!strcmp(operation,"bookmarkGet")||!strcmp(operation,"bookmarkOpen"))?bookmark_revision:editor.revision);
  snprintf(op,sizeof(op),"%s",operation);received=expected=0;transfer_status=0;
@@ -204,7 +222,7 @@ static void receive(DictionaryIterator *it,void *ctx){
  if(rid->value->int32==0){
   bool changed=strcmp(session,sid->value->cstring)!=0;
   if(changed){busy=false;stop_timer();has_page=false;doc[0]=0;if(screen==READING||screen==ACTIONS||screen==LINKS||screen==IMAGES||screen==IMAGE_VIEW){clear_image();screen=HOME;local_home();}}
-  snprintf(session,sizeof(session),"%s",sid->value->cstring);ready=true;if(startup){app_timer_cancel(startup);startup=NULL;}
+  snprintf(session,sizeof(session),"%s",sid->value->cstring);ready=true;if(saved_position.doc[0]&&!strcmp(saved_position.session,session)){position_dirty=true;checkpoint_position(NULL);}if(startup){app_timer_cancel(startup);startup=NULL;}
   if(!strcmp(data->value->cstring,"open")){if(!busy&&screen!=KEYBOARD&&screen!=REVIEW&&screen!=BOOKMARK_EDIT){has_page=false;request("current",NULL);}}
   else if(!busy&&screen==HOME)request("home",NULL);
   return;
@@ -224,11 +242,12 @@ static void receive(DictionaryIterator *it,void *ctx){
 
  if((transfer_status&&st!=transfer_status)||!transfer_append(wire,&received,&expected,off->value->int32,total->value->int32,data->value->cstring,data->length-1)){fail("Transfer interrupted. Try again.");return;}
  transfer_status=st;reset_timeout();if(received!=expected)return;busy=false;stop_timer();
- if(st>=400){if(!strcmp(op,"inlineImage"))fail(wire);else show_alert(wire);return;}
+ if(st>=400){if(!strcmp(op,"inlineImage"))fail(wire);else navigation_error(wire);return;}
  if((!strcmp(op,"tapLink")||!strcmp(op,"holdLink"))&&!strcmp(wire,"NO_LINK")){screen=ACTIONS;selected=0;}
- else if(!strcmp(op,"home")){parse_list();home_offset=list_offset;insert_row(count,"url","Enter URL");insert_row(count,"settings","Settings");screen=HOME;notice("Select or tap to open");}
+ else if(!strcmp(op,"home")){parse_list();home_offset=list_offset;insert_row(count,"bookmarkSearch","Search bookmarks");insert_row(count,"url","Enter URL");insert_row(count,"settings","Settings");screen=HOME;notice("Select or tap to open");}
  else if(!strcmp(op,"searchReady")&&!strcmp(wire,"SEARCH")){begin_search(busy_screen);}
- else if(!strcmp(op,"bookmarkList")){parse_list();bookmark_offset=list_offset;insert_row(0,"add","Add bookmark");screen=BOOKMARKS;notice("Select or tap to add / edit");}
+ else if(!strcmp(op,"bookmarkList")){parse_list();bookmark_offset=list_offset;insert_row(0,"add","Add bookmark");insert_row(1,"search","Search bookmarks");screen=BOOKMARKS;notice("Select or tap to add / edit");}
+ else if(!strcmp(op,"bookmarkSearch")){parse_list();bookmark_search_offset=list_offset;screen=BOOKMARK_RESULTS;notice(count?"Select: open bookmark / Back: return":"No matching bookmarks / Back: return");}
  else if(!strcmp(op,"bookmarkGet")){if(!parse_bookmark())fail("Invalid bookmark response.");else notice("Select a field to edit");}
  else if(!strcmp(op,"bookmarkSave")||!strcmp(op,"bookmarkDelete")){screen=BOOKMARKS;request("bookmarkList",NULL);}
  else if(!strcmp(op,"holdLink")&&!strncmp(wire,"LINK\n",5)){char *value=wire+5,*nl=strchr(value,'\n');if(!nl){fail("Invalid link response.");return;}*nl++=0;snprintf(link_target,sizeof(link_target),"%.15s",value);snprintf(link_title,sizeof(link_title),"%.103s",nl);link_return=READING;link_selected=0;screen=LINK_ACTIONS;selected=0;}
@@ -329,7 +348,7 @@ static void draw_home_icon(GContext *g,int x,int y){
 }
 static void draw_chrome(Layer *layer,GContext *g){
  GRect b=layer_get_bounds(layer);graphics_context_set_fill_color(g,bg());graphics_fill_rect(g,b,0,GCornerNone);graphics_context_set_fill_color(g,GColorMidnightGreen);graphics_fill_rect(g,GRect(0,0,b.size.w,header_height()-1),0,GCornerNone);graphics_context_set_text_color(g,GColorWhite);
- char heading[48];const char *h=screen==HOME?"LEAF BROWSER":screen==ACTIONS?"PAGE ACTIONS":screen==LINKS?"LINKS":screen==IMAGES?"IMAGES":screen==IMAGE_VIEW?"IMAGE":screen==SETTINGS?"SETTINGS":screen==BOOKMARKS?"BOOKMARKS":screen==BOOKMARK_EDIT?"EDIT BOOKMARK":screen==DELETE_CONFIRM?"DELETE BOOKMARK?":screen==REVIEW?(editor.search?"REVIEW SEARCH":"REVIEW TEXT"):screen==ALERT?"NOTICE":screen==LINK_ACTIONS?link_title:title;
+ char heading[48];const char *h=screen==HOME?"LEAF BROWSER":screen==ACTIONS?"PAGE ACTIONS":screen==LINKS?"LINKS":screen==IMAGES?"IMAGES":screen==IMAGE_VIEW?"IMAGE":screen==SETTINGS?"SETTINGS":screen==BOOKMARKS?"BOOKMARKS":screen==BOOKMARK_RESULTS?"BOOKMARK SEARCH":screen==BOOKMARK_EDIT?"EDIT BOOKMARK":screen==DELETE_CONFIRM?"DELETE BOOKMARK?":screen==REVIEW?(editor.search?"REVIEW SEARCH":"REVIEW TEXT"):screen==ALERT?"NOTICE":screen==LINK_ACTIONS?link_title:title;
  if(screen==KEYBOARD){snprintf(heading,sizeof(heading),"< %s  %d/4  >",keyboard_page<2?(upper?"ABC":"abc"):keyboard_page==2?"123":"Symbols",keyboard_page+1);h=heading;if(selected==19){graphics_context_set_fill_color(g,GColorDarkGray);graphics_fill_rect(g,GRect(0,0,b.size.w,header_height()-1),0,GCornerNone);}}
  bool progress=screen==READING&&has_page;
  if(busy&&!inline_busy())h="Loading...";
@@ -340,12 +359,13 @@ static void draw_chrome(Layer *layer,GContext *g){
  if(progress){char percent[8];snprintf(percent,sizeof(percent),"%d%%%s",reader_progress(page,pages,scroll_line,reader.lines,visible()),truncated?"*":"");graphics_draw_text(g,percent,fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),GRect(span.x+span.width-percent_width,heading_y,percent_width,24),GTextOverflowModeTrailingEllipsis,GTextAlignmentRight,NULL);}
  graphics_context_set_text_color(g,fg());
  if(screen==KEYBOARD&&!busy){const char *keys[]={"Delete","Space","Done"};for(int i=0;i<3;i++){GRect cell=footer_rect(3,i);bool active=selected==16+i;graphics_context_set_fill_color(g,active?(light?GColorCeleste:GColorMidnightGreen):bg());graphics_fill_rect(g,cell,0,GCornerNone);cell.origin.y+=round_display()?-1:5;graphics_draw_text(g,keys[i],fonts_get_system_font(round_display()?FONT_KEY_GOTHIC_14_BOLD:FONT_KEY_GOTHIC_18_BOLD),cell,GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);}return;}
- if(screen==REVIEW&&!busy){GRect button=round_display()?footer_rect(1,0):GRect(6,b.size.h-32,b.size.w-12,30);graphics_draw_text(g,keyboard_return==BOOKMARK_EDIT?"Use text":editor.search?"Search this site":"Open page",fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),button,GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);}
+ if(screen==REVIEW&&!busy){GRect button=round_display()?footer_rect(1,0):GRect(6,b.size.h-32,b.size.w-12,30);graphics_draw_text(g,keyboard_return==BOOKMARK_EDIT?"Use text":editor.bookmark_search?"Search bookmarks":editor.search?"Search this site":"Open page",fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),button,GTextOverflowModeTrailingEllipsis,GTextAlignmentCenter,NULL);}
 }
 
 static void begin_keyboard(bool name,Screen destination){editor.name=name;snprintf(original,sizeof(original),"%s",editor_text(&editor));editor.cursor=strlen(editor_text(&editor));keyboard_return=destination;keyboard_page=0;upper=false;selected=0;screen=KEYBOARD;notice("Swipe: pages / Hold Select: review");}
 static void begin_search(Screen from){memset(&editor,0,sizeof(editor));editor.target=-1;editor.search=true;begin_keyboard(false,from);}
-static void review_text(void){if(!editor_text(&editor)[0]){show_alert("Enter some text first");return;}snprintf(preview.text,sizeof(preview.text),"%s",editor_text(&editor));round_valid=false;reader_wrap_pixels(&preview,wrap_width(),measure,NULL);preview_scroll=0;screen=REVIEW;notice(keyboard_return==BOOKMARK_EDIT?"Select or tap below: use text / Back: edit":editor.search?"Select or tap below: search this site / Back: edit":"Select or tap below: open URL / Back: edit");}
+static void begin_bookmark_search(Screen from){memset(&editor,0,sizeof(editor));editor.target=-1;editor.search=true;editor.bookmark_search=true;bookmark_search_return=from;begin_keyboard(false,from);}
+static void review_text(void){if(!editor_text(&editor)[0]){show_alert("Enter some text first");return;}snprintf(preview.text,sizeof(preview.text),"%s",editor_text(&editor));round_valid=false;reader_wrap_pixels(&preview,wrap_width(),measure,NULL);preview_scroll=0;screen=REVIEW;notice(keyboard_return==BOOKMARK_EDIT?"Select or tap below: use text / Back: edit":editor.bookmark_search?"Select or tap below: search bookmarks / Back: edit":editor.search?"Select or tap below: search this site / Back: edit":"Select or tap below: open URL / Back: edit");}
 static void cancel_editor(void){snprintf(editor_text(&editor),editor.name?NAME_CAP:URL_CAP,"%s",original);screen=keyboard_return;selected=0;notice("Edit cancelled");}
 static void keyboard_choose(void){
  if(selected<16){char c=keyboard_key(keyboard_page,selected,upper);if(c=='^')upper=!upper;else if(!editor_insert(&editor,c))show_alert("Text full or unsupported character");}
@@ -357,7 +377,7 @@ static void keyboard_choose(void){
 }
 static void move(int delta){
  if((busy&&!inline_busy())||screen==IMAGE_VIEW)return;
- if(screen==READING){scroll_line=MAX(0,MIN(max_scroll(),scroll_line+delta));snprintf(note,sizeof(note),"Up/Down: scroll");}
+ if(screen==READING){int maximum=max_scroll();if(delta>0&&scroll_line>=maximum&&page+1<pages){show_alert("More text is ready.\nSelect: Continue reading\nBack: Keep reading");continue_alert=true;return;}scroll_line=MAX(0,MIN(maximum,scroll_line+delta));position_changed();snprintf(note,sizeof(note),"Up/Down: scroll");}
  else if(screen==REVIEW){int maximum=MAX(0,(int)preview.lines-visible());if(round_display())maximum=round_layout(&preview,preview_scroll)->at_end?preview_scroll:MAX(0,(int)preview.lines-1);preview_scroll=MAX(0,MIN(maximum,preview_scroll+delta));}
  else {int n=row_count();if(n)selected=(selected+delta+n)%n;}
  redraw();
@@ -369,13 +389,14 @@ static bool bookmark_paging(bool manager){if(strcmp(ids[selected],"bprev")&&strc
 static void link_actions(void){if(!strcmp(ids[selected],"more")||!strcmp(ids[selected],"-"))return;snprintf(link_target,sizeof(link_target),"%.15s",ids[selected]);snprintf(link_title,sizeof(link_title),"%.83s",labels[selected]);link_return=LINKS;link_selected=selected;screen=LINK_ACTIONS;selected=0;redraw();}
 static void select_click(ClickRecognizerRef r,void *ctx){
  gesture_cancel(&gesture);if(busy&&!inline_busy())return;
- if(screen==ALERT){screen=alert_return;redraw();return;}
+ if(screen==ALERT){bool retry=retry_alert,next=continue_alert;retry_alert=continue_alert=false;screen=alert_return;if(retry)request("retry",NULL);else if(next){char value[12];snprintf(value,sizeof(value),"%d",page+1);request("page",value);}redraw();return;}
  if(screen==IMAGE_VIEW){clear_image();screen=IMAGES;redraw();return;}
  if(screen==KEYBOARD){keyboard_choose();return;}
- if(screen==REVIEW){if(keyboard_return==BOOKMARK_EDIT){screen=BOOKMARK_EDIT;selected=editor.name?0:1;notice("Select Save bookmark when ready");}else request(editor.search?"siteSearch":"openUrl",NULL);redraw();return;}
- if(screen==HOME){if(!count)return;if(bookmark_paging(false))return;if(!strcmp(ids[selected],"settings"))enter_settings(HOME);else if(!strcmp(ids[selected],"url")){memset(&editor,0,sizeof(editor));editor.target=-1;begin_keyboard(false,HOME);}else{has_page=false;if(!strcmp(ids[selected],"resume"))request("resume",NULL);else request("bookmarkOpen",ids[selected]);}}
+ if(screen==REVIEW){if(keyboard_return==BOOKMARK_EDIT){screen=BOOKMARK_EDIT;selected=editor.name?0:1;notice("Select Save bookmark when ready");}else if(editor.bookmark_search){snprintf(bookmark_query,sizeof(bookmark_query),"%s",editor.url);request("bookmarkSearch",NULL);}else request(editor.search?"siteSearch":"openUrl",NULL);redraw();return;}
+ if(screen==HOME){if(!count)return;if(bookmark_paging(false))return;if(!strcmp(ids[selected],"bookmarkSearch"))begin_bookmark_search(HOME);else if(!strcmp(ids[selected],"settings"))enter_settings(HOME);else if(!strcmp(ids[selected],"url")){memset(&editor,0,sizeof(editor));editor.target=-1;begin_keyboard(false,HOME);}else{has_page=false;if(!strcmp(ids[selected],"resume"))request("resume",NULL);else request("bookmarkOpen",ids[selected]);}}
  else if(screen==SETTINGS){if(selected==0)toggle_theme();else if(selected==1)load_font((font_style+1)%3,font_index);else if(selected==2)load_font(font_style,(font_index+1)%3);else if(selected==3)request("bookmarkList",NULL);else if(selected==4){touch_enabled=!touch_enabled;persist_write_bool(4,touch_enabled);touch_sync();}else if(selected==5){tall_items=!tall_items;persist_write_bool(5,tall_items);}else if(selected==6)request("searchReady",NULL);else toggle_images();redraw();}
- else if(screen==BOOKMARKS){if(bookmark_paging(true))return;if(!strcmp(ids[selected],"add")){memset(&editor,0,sizeof(editor));editor.target=-1;editor.revision=bookmark_revision;snprintf(editor.label,NAME_CAP,"New bookmark");screen=BOOKMARK_EDIT;selected=1;notice("Edit name and URL, then Save");}else request("bookmarkGet",ids[selected]);}
+ else if(screen==BOOKMARK_RESULTS){if(!count)return;if(!strcmp(ids[selected],"bprev")||!strcmp(ids[selected],"bnext")){char offset[16];snprintf(offset,sizeof(offset),"%d",MAX(0,bookmark_search_offset+(!strcmp(ids[selected],"bnext")?24:-24)));snprintf(editor.url,sizeof(editor.url),"%s",bookmark_query);request("bookmarkSearch",offset);}else{has_page=false;request("bookmarkOpen",ids[selected]);}}
+ else if(screen==BOOKMARKS){if(bookmark_paging(true))return;if(!strcmp(ids[selected],"search")){begin_bookmark_search(BOOKMARKS);return;}if(!strcmp(ids[selected],"add")){memset(&editor,0,sizeof(editor));editor.target=-1;editor.revision=bookmark_revision;snprintf(editor.label,NAME_CAP,"New bookmark");screen=BOOKMARK_EDIT;selected=1;notice("Edit name and URL, then Save");}else request("bookmarkGet",ids[selected]);}
  else if(screen==BOOKMARK_EDIT){if(selected<2)begin_keyboard(selected==0,BOOKMARK_EDIT);else{char index[16];snprintf(index,sizeof(index),"%d",editor.target);if(selected==2)request("bookmarkSave",index);else{screen=DELETE_CONFIRM;selected=0;notice("Select Delete to remove this bookmark");}}}
  else if(screen==DELETE_CONFIRM){if(!selected){screen=BOOKMARK_EDIT;selected=3;}else{char index[16];snprintf(index,sizeof(index),"%d",editor.target);request("bookmarkDelete",index);}}
  else if(screen==IMAGES){if(!strcmp(ids[selected],"more")){image_offset+=24;char n[16];snprintf(n,sizeof(n),"%d",image_offset);request("imageList",n);}else if(strcmp(ids[selected],"-"))request("image",ids[selected]);}
@@ -400,11 +421,12 @@ static void select_click(ClickRecognizerRef r,void *ctx){
 static void back(ClickRecognizerRef r,void *ctx){
  gesture_cancel(&gesture);
  if(busy&&!inline_busy()){if(!strcmp(op,"image"))clear_image();Screen restore=busy_screen;busy=false;stop_timer();request("cancel",NULL);screen=restore;notice("Cancelled. Your draft is kept.");return;}
- if(screen==ALERT){screen=alert_return;}
+ if(screen==ALERT){retry_alert=continue_alert=false;screen=alert_return;}
  else if(screen==HOME)window_stack_pop(true);
  else if(screen==KEYBOARD)cancel_editor();
  else if(screen==REVIEW){screen=KEYBOARD;selected=18;notice("Swipe: pages / Hold Select: review");}
  else if(screen==SETTINGS){screen=settings_return;if(screen==HOME)request("home",NULL);else notice("Up/Down: scroll");}
+ else if(screen==BOOKMARK_RESULTS){screen=bookmark_search_return;request(screen==HOME?"home":"bookmarkList",NULL);}
  else if(screen==BOOKMARKS){screen=SETTINGS;selected=3;}
  else if(screen==BOOKMARK_EDIT){screen=BOOKMARKS;request("bookmarkList",NULL);}
  else if(screen==DELETE_CONFIRM){screen=BOOKMARK_EDIT;selected=3;}
@@ -467,6 +489,7 @@ static void touch_sync(void){gesture_cancel(&gesture);
 static void clicks(void *ctx){window_single_click_subscribe(BUTTON_ID_SELECT,select_click);window_long_click_subscribe(BUTTON_ID_SELECT,600,hold_select,NULL);window_single_click_subscribe(BUTTON_ID_BACK,back);window_single_repeating_click_subscribe(BUTTON_ID_UP,120,up);window_single_repeating_click_subscribe(BUTTON_ID_DOWN,120,down);}
 static void handshake(void *ctx){startup=NULL;if(!ready){request("hello",NULL);startup=app_timer_register(2000,handshake,NULL);}}
 static void init(void){
+ if(persist_get_size(7)==sizeof(saved_position)){persist_read_data(7,&saved_position,sizeof(saved_position));saved_position.session[39]=0;saved_position.doc[15]=0;}
  font_index=persist_exists(1)?persist_read_int(1):1;if(font_index<0||font_index>2)font_index=1;
  font_style=persist_exists(3)?persist_read_int(3):1;if(font_style<0||font_style>2)font_style=1;
  if(persist_exists(2)){light=persist_read_bool(2);}
@@ -484,7 +507,7 @@ static void init(void){
  layer_set_update_proc(chrome,draw_chrome);layer_add_child(window_get_root_layer(window),chrome);layer_set_update_proc(body,draw_body);layer_add_child(window_get_root_layer(window),body);local_home();
  app_message_register_inbox_received(receive);app_message_register_inbox_dropped(dropped);app_message_register_outbox_failed(out_failed);app_message_open(1024,1024);window_stack_push(window,true);touch_sync();startup=app_timer_register(1000,handshake,NULL);
 }
-static void deinit(void){if(inline_timer)app_timer_cancel(inline_timer);clear_image();stop_timer();if(startup)app_timer_cancel(startup);
+static void deinit(void){if(position_timer){app_timer_cancel(position_timer);position_timer=NULL;}if(has_page)position_dirty=true;checkpoint_position(NULL);if(position_timer){app_timer_cancel(position_timer);position_timer=NULL;}if(inline_timer)app_timer_cancel(inline_timer);clear_image();stop_timer();if(startup)app_timer_cancel(startup);
 #if defined(PBL_TOUCH)
  if(touch_subscribed){touch_service_unsubscribe();}
  app_touch_navigation_enable(false);

@@ -8,7 +8,7 @@ A small, readable web browser for Pebble Time 2 and Pebble Round 2. Open webpage
 
 - Read webpages and follow links with touch or buttons.
 - Enter URLs and search sites with supported HTML search forms.
-- Manage bookmarks on your watch or phone, with import/export backups.
+- Manage and search bookmarks on your watch or phone, with import/export backups.
 - Choose light/dark themes, fonts, text sizes and taller touch targets.
 - View optional inline JPEG, PNG and WebP previews; images default to Off.
 

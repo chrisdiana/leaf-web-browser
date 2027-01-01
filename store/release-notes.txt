@@ -1,5 +1,5 @@
-Leaf Web Browser 1.11.0
+Leaf Web Browser 1.12.0
 
-Adds Pebble Round 2 with a full circular layout: text wraps around the curved edges, menus and keyboard use the wider screen, and link taps follow the rendered text even after scrolling.
+Search bookmarks on the watch and phone. Continue long pages directly from the end of a text chunk. Reading position now saves after scrolling, and website errors offer Retry while respecting rate-limit cooldowns.
 
-Also supports Pebble Time 2. Fresh installs use Sans Medium and taller items, with images Off. Existing bookmarks, backups and saved preferences are preserved.
+Fixes edits being lost during bookmark saves and keeps reading working when phone storage is full. Saved preferences and bookmark backups remain compatible.

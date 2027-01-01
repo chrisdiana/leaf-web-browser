@@ -33,6 +33,11 @@ Pebble.addEventListener('ready',function(){hello();});
 Pebble.addEventListener('appmessage',function(e){
  var m=e.payload||{};if(m.Op==='hello'){hello();return;}
  if(m.Session!==session){hello();return;}
+ // Position updates are independent and never cancel navigation or its transfer.
+ if(m.Op==='checkpoint'){
+  if(!busy&&!configBusy&&browser.current&&String(m.Doc)===browser.current.id){try{browser.sync(m);browser.remember();}catch(_){}}
+  return;
+ }
  generation++;
  if(configBusy){reply(m.Request,409,'Wait for the page opened from phone settings.',generation);return;}
  // A new document ID in the next request proves the watch received that navigation.

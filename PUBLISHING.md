@@ -60,3 +60,7 @@ Release preparation is authorized for Emery and Gabbro. The candidate has not be
 ## 1.11.0 published
 
 Published December 29, 2026 under Chris Diana for Emery and Gabbro. The downloaded PBW and all screenshots, banners and icons were verified. Round screenshot comparisons exclude unused pixels outside the circular display. See local `store/published.json` for the publication record.
+
+## 1.12.0 candidate (not published)
+
+Implements bookmark search, safe async bookmark saves, graceful position-storage failures, debounced reading checkpoints with local recovery, continuation prompts and Retry with HTTP429 cooldowns. Unit regressions and both emulator acceptance runs passed. The live store remains 1.11.0.

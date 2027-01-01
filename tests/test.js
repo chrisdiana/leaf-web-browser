@@ -172,4 +172,45 @@ test('network limits, content types, failures, redirects and timeout',()=>{
  fetch(url,e=>err=e);xhr._notAllowed=true;xhr.onerror({type:'error'});assert(/permission/i.test(err.message));assert(!/connectivity/i.test(err.message));
  fetch(url,e=>err=e);xhr.onerror({type:'error'});assert(/network request failed/i.test(err.message));assert(!/permission/i.test(err.message));
 });
+test('last-position storage failures preserve navigation, rollback and transactional bookmarks',()=>{
+ let t=setup();t.b.open(url,{},()=>{});t.finish('First readable page','text/plain');let first=t.b.current,checkpoint=t.b.checkpoint();
+ t.b.storage.setItem=()=>{throw Error('Storage full');};let err;
+ t.b.open(url+'/next',{},e=>err=e);t.finish('Next readable page','text/plain');assert.ifError(err);assert(t.b.positionStorageFailed);assert(t.b.page().includes('Next readable'));
+ assert.doesNotThrow(()=>t.b.restore(checkpoint));assert.equal(t.b.current,first);assert(t.b.page().includes('First readable'));assert.equal(t.b.last.url,url);
+ let before=t.b.bookmarks,revision=t.b.bookmarkRevision;assert.throws(()=>t.b.saveBookmarks([{label:'New',url:url}]),/Storage full/);assert.equal(t.b.bookmarks,before);assert.equal(t.b.bookmarkRevision,revision);
+ assert.doesNotThrow(()=>new B.Browser({getItem(){throw Error('Unavailable');},setItem(){throw Error('Unavailable');}}));
+});
+test('checkpoint updates position without replying, cancelling or rolling back newer navigation',()=>{
+ let s=sandbox();s.handlers.ready();let sid=s.sent[0].Session;s.drain();s.handlers.appmessage({payload:{Op:'bookmarkOpen',Choice:0,Request:1,Session:sid}});s.requests.shift().done(null,{url:url,type:'text/plain',text:'First'});s.drain();let first=s.context.browser.current;
+ let before=s.sent.length,generation=s.context.generation;s.handlers.appmessage({payload:{Op:'checkpoint',Request:0,Session:sid,Doc:first.id,Page:0,Scroll:9}});assert.equal(s.sent.length,before);assert.equal(s.context.generation,generation);assert.equal(s.context.browser.last.scroll,9);
+ s.context.browser.storage.setItem=()=>{throw Error('Storage full');};assert.doesNotThrow(()=>s.handlers.appmessage({payload:{Op:'checkpoint',Request:0,Session:sid,Doc:first.id,Page:0,Scroll:12}}));assert.equal(s.context.browser.last.scroll,12);
+ s.handlers.appmessage({payload:{Op:'openUrl',Url:url+'/new',Request:2,Session:sid,Doc:first.id,Page:0,Scroll:12}});generation=s.context.generation;s.handlers.appmessage({payload:{Op:'checkpoint',Request:0,Session:sid,Doc:first.id,Page:0,Scroll:99}});assert.equal(s.context.generation,generation);s.requests.shift().done(null,{url:url+'/new',type:'text/plain',text:'New'.repeat(1200)});let next=s.context.browser.current;
+ s.handlers.appmessage({payload:{Op:'checkpoint',Request:0,Session:sid,Doc:first.id,Page:0,Scroll:88}});assert.equal(s.context.browser.current,next);s.drain();assert.equal(s.context.browser.current,next);
+ s.handlers.appmessage({payload:{Op:'checkpoint',Request:0,Session:sid,Doc:first.id,Page:0,Scroll:77}});assert.equal(s.context.browser.current,next);
+});
+test('429 cooldown respects origin and remaining time; explicit retry keeps the readable page',()=>{
+ let originalNow=Date.now,now=1000000;Date.now=()=>now;
+ try{let t=setup();t.b.open(url,{},()=>{});t.finish('Keep this readable','text/plain');let first=t.b.current,error;
+  t.b.open(url+'/limited',{},e=>error=e);let limited=Error('HTTP 429');limited.status=429;limited.retryAt=now+60000;limited.url='https://redirect.example/limited';t.pending.shift()(limited);assert.equal(t.b.current,first);assert.equal(error,limited);assert(t.b.cooldown('https://redirect.example/other'));assert(!t.b.cooldown('https://other.example/'));
+  let calls=t.calls.length;assert.throws(()=>cmd(t.b,{Op:'retry'}),/60 seconds/);assert.equal(t.calls.length,calls);assert.equal(t.b.current,first);
+  now+=59001;assert.throws(()=>cmd(t.b,{Op:'retry'}),/1 second\./);assert.equal(t.calls.length,calls);
+  now+=999;cmd(t.b,{Op:'retry'});assert.equal(t.calls.length,calls+1);assert.equal(t.b.current,first);t.finish('Retry succeeded','text/plain');assert.equal(t.b.current.url,url+'/limited');assert.equal(t.b.history.length,1);assert.equal(t.b.failedNavigation,null);assert.throws(()=>cmd(t.b,{Op:'retry'}),/No failed/);
+ }finally{Date.now=originalNow;}
+});
+test('retry of a failed uncached Back restores position and removes history only on success',()=>{
+ let t=setup();for(let i=0;i<7;i++){t.b.open('https://example.com/'+i,{},()=>{});t.finish('Page '+i,'text/plain');t.b.current.scroll=i+2;}
+ t.b.cache=[];let before=t.b.current,n=t.b.history.length;t.b.back(()=>{});t.pending.shift()(Error('offline'));assert.equal(t.b.current,before);assert.equal(t.b.history.length,n);cmd(t.b,{Op:'retry'});t.finish('Recovered Back','text/plain');assert.equal(t.b.current.url,'https://example.com/5');assert.equal(t.b.current.scroll,7);assert.equal(t.b.history.length,n-1);
+});
+test('HTTP 429 Retry-After accepts seconds and dates with a safe fallback',()=>{
+ let xhr,now=Date.UTC(2026,11,31,12);class Clock extends Date{static now(){return now;}}
+ class Fake{constructor(){xhr=this;this.status=429;this.headers={};}open(){}send(){}abort(){}getResponseHeader(name){return this.headers[name]||null;}}
+ let ctx={module:{exports:{}},require:()=>H,setTimeout:()=>1,clearTimeout:()=>{},XMLHttpRequest:Fake,Date:Clock};vm.runInNewContext(fs.readFileSync(require.resolve('../src/pkjs/browser'),'utf8'),ctx);let fetch=ctx.module.exports.fetchPage,error;
+ for(const [header,delay] of [['15',15000],[new Date(now+30000).toUTCString(),30000],['invalid',60000],['',60000]]){fetch(url,e=>error=e);xhr.headers['Retry-After']=header;xhr.onload();assert.equal(error.status,429);assert.equal(error.retryAt,now+delay);assert(error.message.includes(Math.ceil(delay/1000)+' seconds'));}
+});
+test('bookmark search matches labels and URLs case-insensitively with stable IDs and paging',()=>{
+ let t=setup();t.b.saveBookmarks(Array.from({length:65},(_,i)=>({label:i%2?'Other '+i:'Café match '+i,url:'https://example.org/'+i})));
+ let rows=cmd(t.b,{Op:'bookmarkSearch',Url:'CAFE MATCH',Choice:0});assert(rows.includes('@total\t33'));assert(rows.includes('0\tCafe match 0'));assert(rows.includes('46\tCafe match 46'));assert(rows.includes('bnext\t'));assert(!rows.includes('1\tOther'));
+ rows=cmd(t.b,{Op:'bookmarkSearch',Url:'cafe match',Choice:24});assert(rows.includes('@offset\t24'));assert(rows.includes('48\tCafe match 48'));assert(rows.includes('bprev\t'));assert(!rows.includes('bnext\t'));assert(cmd(t.b,{Op:'bookmarkSearch',Url:'ORG/61',Choice:0}).includes('61\tOther 61'));
+ assert(cmd(t.b,{Op:'bookmarkSearch',Url:'no matching item',Choice:0}).includes('@total\t0'));assert.throws(()=>cmd(t.b,{Op:'bookmarkSearch',Url:'a'.repeat(385)}),/too long/);
+});
 console.log(checks+' test groups passed');

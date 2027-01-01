@@ -58,3 +58,9 @@ For phone bookmark editing and backups, see [Bookmarks and backups](bookmarks.md
 Round 2 support is available in the 1.11.0 store release alongside Time 2. All controls remain available through buttons and touch. The preview fills the circular display, wrapping text and positioning controls around its curved edges.
 
 ![Round 2 reader](../screenshots/gabbro_reading.png)
+
+## Reading and recovery improvements (1.12.0 candidate)
+
+Scroll again at the end of a text chunk to get a Continue reading prompt; Select loads the next chunk and Back keeps your place. Reading position is saved after a short pause, with local recovery data for app restarts. Phone storage failures do not stop reading. Website failures offer Select to Retry and Back to dismiss; HTTP 429 cooldowns honor the website’s Retry-After response.
+
+Search bookmarks from Home or Manage bookmarks using the on-watch keyboard. Results match names and addresses and retain the original bookmark IDs. Phone settings has a matching search field; filtering never excludes bookmarks from saves or backups. Editing is locked during async operations to keep newer edits from being overwritten by a save response.
